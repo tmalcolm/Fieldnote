@@ -68,6 +68,23 @@ def movement_records() -> list[dict[str, object]]:
     ]
 
 
+def regular_embellishment_records() -> list[dict[str, object]]:
+    token_spec = json.loads(TOKEN_SPEC_PATH.read_text(encoding="utf-8"))
+    piobaireachd_families = {
+        "Piobaireachd movements",
+        "Piobaireachd movements over or under the next note",
+    }
+    return [
+        item
+        for item in token_spec["embellishments"]
+        if item["family"] not in piobaireachd_families
+    ]
+
+
+def abc_pitches(sequence: str) -> str:
+    return "".join(re.findall(r"[GABcdefga]", sequence))
+
+
 class PiobaireachdConversionTests(unittest.TestCase):
     def test_every_reference_movement_converts_to_its_abc_pitch_sequence(self) -> None:
         movements = movement_records()
@@ -101,6 +118,56 @@ class PiobaireachdConversionTests(unittest.TestCase):
                 source = f"Bagpipe Music Writer Gold\n& 4_4 LA_4 {token} D_4 !t\n"
                 abc = convert(source, filename="abbreviation.bww")
                 self.assertIn(f'_"{label}"A2d2', abc)
+
+    def test_every_regular_embellishment_matches_reference_pitch_output(self) -> None:
+        embellishments = regular_embellishment_records()
+        self.assertEqual(len(embellishments), 247, "reference embellishment count changed")
+        names = [item["name"] for item in embellishments]
+        self.assertEqual(len(names), len(set(names)), "embellishment names must be unique")
+
+        from bww_abc.grace_notes import GRACE
+
+        for embellishment in embellishments:
+            with self.subTest(embellishment=embellishment["name"]):
+                expected = "".join(
+                    ABC_PITCHES[pitch] for pitch in embellishment["graces"]
+                )
+                source = (
+                    "Bagpipe Music Writer Gold\n"
+                    f"& 4_4 LA_4 {embellishment['name']} D_4 !t\n"
+                )
+                abc = convert(source, filename="embellishment.bww")
+                grace_sequences = re.findall(r"\{([^{}]*)\}", abc)
+
+                self.assertIn(embellishment["name"], GRACE)
+                self.assertEqual(len(grace_sequences), 1)
+                self.assertEqual(abc_pitches(grace_sequences[0]), expected)
+
+    def test_regular_thumb_and_half_doubling_variants_match_reference(self) -> None:
+        variants = {
+            "dblg": ("Doublings", "gGd"),
+            "tdblg": ("Thumb doublings", "aGd"),
+            "hdblg": ("Half doublings", "Gd"),
+        }
+        records_by_name = {
+            item["name"]: item for item in regular_embellishment_records()
+        }
+
+        for token, (family, expected) in variants.items():
+            with self.subTest(token=token):
+                record = records_by_name[token]
+                self.assertEqual(record["family"], family)
+                self.assertEqual(
+                    "".join(ABC_PITCHES[pitch] for pitch in record["graces"]),
+                    expected,
+                )
+                source = f"Bagpipe Music Writer Gold\n& 4_4 LA_4 {token} D_4 !t\n"
+                abc = convert(source, filename="variant.bww")
+                grace_sequences = re.findall(r"\{([^{}]*)\}", abc)
+                self.assertEqual(
+                    [abc_pitches(sequence) for sequence in grace_sequences],
+                    [expected],
+                )
 
     def test_legacy_bmw_and_gold_bww_fixtures_convert_with_expected_music(self) -> None:
         expected_music = (

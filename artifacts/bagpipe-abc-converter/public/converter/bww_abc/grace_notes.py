@@ -124,7 +124,7 @@ GRACE: dict[str, str] = {
     "tar": "GdGe",
     "tarb": "GBGe",
     "htar": "dGe",
-    "bubly": "GeGcG",
+    "bubly": "GdGcG",
     "hbubly": "dGcG",
 
     # Birls
