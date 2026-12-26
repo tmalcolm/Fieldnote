@@ -63,3 +63,69 @@ test('retries a failed first load with the same local score file', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test('retries when a bundled converter asset fails with the same local score file', async () => {
+  const { convertSources: convertWithFreshCache } = await import(
+    '../src/lib/conversion.ts?bundled-asset-retry'
+  );
+  const originalFetch = globalThis.fetch;
+  const fetchedUrls: string[] = [];
+  let tokenTableFailures = 0;
+  globalThis.fetch = async (input: string | URL | Request) => {
+    const url = String(input);
+    fetchedUrls.push(url);
+    if (url.endsWith('/bww_abc/bww-tokens.json') && tokenTableFailures === 0) {
+      tokenTableFailures += 1;
+      return new Response('simulated bundled asset failure', { status: 503 });
+    }
+    return new Response('bundled converter resource');
+  };
+
+  const scoreFile = new File(['local score bytes'], 'march.bww', {
+    lastModified: 456,
+  });
+  let localReads = 0;
+  const readLocalFile = scoreFile.arrayBuffer.bind(scoreFile);
+  Object.defineProperty(scoreFile, 'arrayBuffer', {
+    value: async () => {
+      localReads += 1;
+      return readLocalFile();
+    },
+  });
+  const source: SourceFile = { file: scoreFile, path: 'folder/march.bww' };
+
+  const abc = 'X:1\nT:Recovered after asset failure\nM:4/4\nL:1/8\nK:D\nDEFG';
+  const pyodide = {
+    FS: { mkdirTree: () => undefined, writeFile: () => undefined },
+    runPythonAsync: async (code: string) =>
+      code.includes('from bww_abc.converter import convert') ? undefined : abc,
+  } as unknown as PyodideInterface;
+
+  let loaderAttempts = 0;
+  const loader: typeof loadPyodide = async () => {
+    loaderAttempts += 1;
+    return pyodide;
+  };
+
+  try {
+    const failed = await convertWithFreshCache([source], undefined, loader);
+    assert.equal(failed.length, 1);
+    assert.equal(failed[0].loadError, true);
+    assert.equal(tokenTableFailures, 1, 'the bundled token table fails once');
+    assert.equal(localReads, 0, 'the file is not read until all bundled assets load');
+
+    const retried = await convertWithFreshCache([source], undefined, loader);
+    assert.equal(loaderAttempts, 2, 'the failed bundled-asset initialization is retried');
+    assert.equal(retried.length, 1);
+    assert.equal(retried[0].loadError, undefined);
+    assert.equal(retried[0].abc, abc);
+    assert.equal(source.file, scoreFile, 'retry uses the original selected File object');
+    assert.equal(localReads, 1, 'the selected file is read locally during conversion');
+    assert.ok(
+      fetchedUrls.every((url) => !url.includes('march.bww')),
+      'no network request contains the selected score file',
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
