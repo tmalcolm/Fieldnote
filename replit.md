@@ -36,6 +36,7 @@ The converter does not use the API server or database.
 - Separate outputs download as a ZIP so the selected directory structure is preserved.
 - Duplicate detection compares normalized music and meter/key, not filenames or tune metadata; the first matching score is kept.
 - Conversion supports only `.bmw` and `.bww` to ABC. Reverse conversion and `.pio` are out of scope.
+- `.bmw` and `.bww` Piobaireachd movements are translated to ABC grace sequences; T/c/L abbreviation marks are retained as below-note annotations.
 
 ## Product
 
@@ -48,7 +49,7 @@ Users can convert individual score files or entire directory trees, export eithe
 ## Gotchas
 
 - The first conversion needs an internet connection to download the Pyodide runtime; score files remain local.
-- Converter source is distributed under GPL-3.0-or-later. See `artifacts/bagpipe-abc-converter/public/converter/NOTICE.txt`.
+- Converter source is distributed under GPL-3.0-or-later, and its Piobaireachd token reference data is CC BY 4.0. See `artifacts/bagpipe-abc-converter/public/converter/NOTICE.txt`.
 
 ## Pointers
 

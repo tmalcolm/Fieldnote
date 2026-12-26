@@ -25,6 +25,7 @@ const CONVERTER_FILES = [
   'bww_abc/__init__.py',
   'bww_abc/converter.py',
   'bww_abc/grace_notes.py',
+  'bww_abc/bww-tokens.json',
 ] as const;
 
 const PYTHON_WORKDIR = '/bagpipe_converter';

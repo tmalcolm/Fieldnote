@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 # Grace note and decoration lookup tables.
 # Ported from bww2abc.js by Jean-Francois Moine (GPL3+).
 # BWW token -> ABC grace note sequence (placed inside {})
@@ -354,21 +357,65 @@ GRACE: dict[str, str] = {
     "din": "G2",
 }
 
+# Piobaireachd movement sequences are derived from the CC BY 4.0 BWW format
+# specification. Use its pitch-only sequences for both base movements and
+# movements written over or under the following note.
+_PIOBAIREACHD_FAMILIES = {
+    "Piobaireachd movements",
+    "Piobaireachd movements over or under the next note",
+}
+_BWW_TO_ABC_PITCH = {
+    "LG": "G",
+    "LA": "A",
+    "B": "B",
+    "C": "c",
+    "D": "d",
+    "E": "e",
+    "F": "f",
+    "HG": "g",
+    "HA": "a",
+}
+_TOKEN_SPEC_PATH = Path(__file__).with_name("bww-tokens.json")
+with _TOKEN_SPEC_PATH.open(encoding="utf-8") as _token_spec_file:
+    _token_spec = json.load(_token_spec_file)
+
+for _embellishment in _token_spec["embellishments"]:
+    if _embellishment["family"] in _PIOBAIREACHD_FAMILIES:
+        GRACE[_embellishment["name"]] = "".join(
+            _BWW_TO_ABC_PITCH[pitch] for pitch in _embellishment["graces"]
+        )
+
+# These tokens draw a movement abbreviation under the melody note immediately
+# before them. They are text marks, not additional grace notes.
+PIOB_ABBREVIATIONS: dict[str, str] = {
+    "pt": "T",
+    "ptb": "T",
+    "phtla": "T",
+    "ptlg": "T",
+    "ptbrea": "T",
+    "ptbbrea": "T",
+    "ptblg": "T",
+    "phtlabrea": "T",
+    "phtlg": "T",
+    "pc": "c",
+    "pcb": "c",
+    "phcla": "c",
+    "pclg": "c",
+    "pcbrea": "c",
+    "pcbbrea": "c",
+    "pcblg": "c",
+    "phclabrea": "c",
+    "phclg": "c",
+    "pl": "L",
+    "plb": "L",
+    "plbrea": "L",
+    "plbbrea": "L",
+    "phlla": "L",
+    "phllabrea": "L",
+}
+
 # Decoration tokens: BWW token -> ABC decoration string (placed before the note)
 DECO: dict[str, str] = {
-    "pembari": "P",
-    "pendari": "P",
-    "pechedari": "P",
-    "pehedari": "P",
-    "pdili": "!trill!",
-    "ptra": "!trill!",
-    "phtra": "!trill!",
-    "ptra8": "!trill!",
-    "pgrp": "!trill!",
-    "pdarodo": "!turn!",
-    "pdarodo16": "!turn!",
-    "phdarodo": "!turn!",
-    "phiharin": "P",
     "fine": "!fine!y",
     "dacapoalfine": "!D.C.alfine!y",
     "coda": "O",

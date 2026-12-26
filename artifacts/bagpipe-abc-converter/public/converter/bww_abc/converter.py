@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-from .grace_notes import DECO, GRACE
+from .grace_notes import DECO, GRACE, PIOB_ABBREVIATIONS
 
 _NOTE_RE = re.compile(r"([ABCDEFG])([rl]?)_(\d+)")
 _ACC_RE = re.compile(r"(sharp|flat|natural)(.*)")
@@ -20,13 +20,22 @@ _DOT_RE = re.compile(r"'{1,2}[abcdefghl]")
 # Dotted-rhythm shorthands (fraction pairs, always applied):
 #   A3/{grace}c/ → A>{grace}c   (dotted-16th + 32nd at L:1/8, dotted-32nd + 64th at L:1/16)
 #   A/{grace}c3/ → A<{grace}c
-_DOTTED_GT_RE = re.compile(r"([A-Ga-g])3\/ ?((?:\{[^}]*\})?)([A-Ga-g])\/(?!\/)")
-_DOTTED_LT_RE = re.compile(r"([A-Ga-g])\/(?!\/) ?((?:\{[^}]*\})?)([A-Ga-g])3\/")
+_ANNOTATION_PREFIX = r'(?P<annotation>(?:[_^<>]"[^"]*")?)'
+_DOTTED_GT_RE = re.compile(
+    _ANNOTATION_PREFIX + r'(?P<first>[A-Ga-g])3\/ ?(?P<grace>(?:\{[^}]*\})?)(?P<second>[A-Ga-g])\/(?!\/)'
+)
+_DOTTED_LT_RE = re.compile(
+    _ANNOTATION_PREFIX + r'(?P<first>[A-Ga-g])\/(?!\/) ?(?P<grace>(?:\{[^}]*\})?)(?P<second>[A-Ga-g])3\/'
+)
 # Integer dotted pairs (only applied at L:1/16):
 #   A3{grace}c → A2>{grace}c2  (dotted-8th + 16th)
 #   A{grace}c3 → A2<{grace}c2  (16th + dotted-8th)
-_DOTTED_GT2_RE = re.compile(r"([A-Ga-g])3 ?((?:\{[^}]*\})?)([A-Ga-g])(?![/\d])")
-_DOTTED_LT2_RE = re.compile(r"([A-Ga-g])((?:\{[^}]*\})?)([A-Ga-g])3(?![/\d])")
+_DOTTED_GT2_RE = re.compile(
+    _ANNOTATION_PREFIX + r'(?P<first>[A-Ga-g])3 ?(?P<grace>(?:\{[^}]*\})?)(?P<second>[A-Ga-g])(?![/\d])'
+)
+_DOTTED_LT2_RE = re.compile(
+    _ANNOTATION_PREFIX + r'(?P<first>[A-Ga-g])(?P<grace>(?:\{[^}]*\})?)(?P<second>[A-Ga-g])3(?![/\d])'
+)
 
 # Barlines/whitespace at the end of a measure string (where a legacy tie goes before).
 _TRAILING_BAR_RE = re.compile(r"[\s|:\]]*$")
@@ -212,10 +221,14 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
     triplet_open = False  # a Gold ^3s is waiting for its ^3e
     note_starts: list[int] = []  # where each note (with its graces) starts in `measure`
     unit_start: int | None = None  # start of graces/accidental before the next note
+    last_note_anchor: tuple[str, int, int] | None = None
 
     def flush(suffix: str) -> None:
-        nonlocal measure, unit_start
+        nonlocal measure, unit_start, last_note_anchor
+        output_index = len(out)
         out.append(measure + suffix)
+        if last_note_anchor and last_note_anchor[0] == "measure":
+            last_note_anchor = ("out", output_index, last_note_anchor[2])
         measure = ""
         note_starts.clear()
         unit_start = None
@@ -243,7 +256,7 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
 
     def old_tuplet(n: int) -> None:
         # legacy ^3<pitch> follows the last note of the triplet
-        nonlocal measure
+        nonlocal measure, last_note_anchor
         if len(note_starts) < n:
             measure += f"({n}"
             return
@@ -251,9 +264,36 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
         measure = measure[:at] + f"({n}" + measure[at:]
         for idx in range(len(note_starts) - n + 1, len(note_starts)):
             note_starts[idx] += 2
+        if last_note_anchor and last_note_anchor[0] == "measure" and last_note_anchor[2] >= at:
+            last_note_anchor = ("measure", -1, last_note_anchor[2] + 2)
+
+    def add_piobaireachd_abbreviation(label: str) -> None:
+        nonlocal measure, unit_start, last_note_anchor
+        if last_note_anchor is None:
+            print(
+                f"*** Piobaireachd abbreviation {label!r} has no preceding note ***",
+                file=sys.stderr,
+            )
+            return
+
+        target, output_index, at = last_note_anchor
+        annotation = f'_"{label}"'
+        if target == "measure":
+            measure = measure[:at] + annotation + measure[at:]
+            for index, note_start in enumerate(note_starts):
+                if note_start >= at:
+                    note_starts[index] += len(annotation)
+            if unit_start is not None and unit_start >= at:
+                unit_start += len(annotation)
+            last_note_anchor = ("measure", -1, at + len(annotation))
+        else:
+            output = out[output_index]
+            out[output_index] = output[:at] + annotation + output[at:]
+            last_note_anchor = ("out", output_index, at + len(annotation))
 
     def process_tokens(tokens: list[str]) -> None:
-        nonlocal measure, tie, pending_acc, beam, fermata, tie_open, triplet_open, unit_start
+        nonlocal measure, tie, pending_acc, beam, fermata, tie_open, triplet_open
+        nonlocal unit_start, last_note_anchor
 
         k = 0
         while k < len(tokens):
@@ -399,6 +439,7 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
                     low = True
 
                 measure += letter if low else letter.lower()
+                last_note_anchor = ("measure", -1, note_starts[-1])
 
                 # dotted note: _DOT_RE.match (partial) mirrors JS .test() behaviour,
                 # allowing two-char note names like 'la and 'ha to be detected.
@@ -436,6 +477,10 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
                 continue
 
             # --- Grace notes and decorations ---
+
+            if t in PIOB_ABBREVIATIONS:
+                add_piobaireachd_abbreviation(PIOB_ABBREVIATIONS[t])
+                continue
 
             if t in GRACE:
                 mark_unit()
@@ -493,11 +538,15 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
         out.append(measure)
 
     result = "\n".join(out) + "\n"
-    result = _DOTTED_GT_RE.sub(r"\1>\2\3", result)
-    result = _DOTTED_LT_RE.sub(r"\1<\2\3", result)
+    result = _DOTTED_GT_RE.sub(r"\g<annotation>\g<first>>\g<grace>\g<second>", result)
+    result = _DOTTED_LT_RE.sub(r"\g<annotation>\g<first><\g<grace>\g<second>", result)
     if unit == 16:
-        result = _DOTTED_GT2_RE.sub(r"\g<1>2>\g<2>\g<3>2", result)
-        result = _DOTTED_LT2_RE.sub(r"\g<1>2<\g<2>\g<3>2", result)
+        result = _DOTTED_GT2_RE.sub(
+            r"\g<annotation>\g<first>2>\g<grace>\g<second>2", result
+        )
+        result = _DOTTED_LT2_RE.sub(
+            r"\g<annotation>\g<first>2<\g<grace>\g<second>2", result
+        )
     return result
 
 

@@ -7,5 +7,12 @@ The converter is based on bww2abc.js by Jean-Francois Moine.
 These converter files are distributed under GNU GPL version 3 or later.
 The complete license is included as LICENSE in this directory.
 
+The Piobaireachd movement token data in bww_abc/bww-tokens.json is derived
+from the BWW format specification contributors' token tables:
+https://github.com/andyrblank/bww-format-spec
+That data is licensed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+The data is used with attribution and adapted to ABC pitch notation.
+
 The converter runs in the user's browser through Pyodide. Score files are
 processed locally and are not sent to this application or the Pyodide CDN.
