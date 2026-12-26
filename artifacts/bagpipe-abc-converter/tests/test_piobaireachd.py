@@ -173,6 +173,8 @@ class PiobaireachdConversionTests(unittest.TestCase):
         expected_music = (
             'G2_"T"{eAfA}A2d2_"c"{GdGeAfA}e2_"L"f2 |'
         )
+        expected_durations = "G A2d3e7//"
+        expected_tie_across_barline = "G2- |\nG2 |"
         fixture_expectations = (
             ("legacy-piobaireachd.bmw", "Legacy Piobaireachd Fixture"),
             ("gold-piobaireachd.bww", "Gold Piobaireachd Fixture"),
@@ -184,6 +186,8 @@ class PiobaireachdConversionTests(unittest.TestCase):
                 self.assertIn(f"T:{expected_title}", abc)
                 self.assertIn("R:Test piobaireachd", abc)
                 self.assertIn(expected_music, abc)
+                self.assertIn(expected_durations, abc)
+                self.assertIn(expected_tie_across_barline, abc)
 
 
 if __name__ == "__main__":
