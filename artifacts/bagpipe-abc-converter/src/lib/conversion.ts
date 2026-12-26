@@ -30,10 +30,15 @@ const CONVERTER_FILES = [
 ] as const;
 
 const PYTHON_WORKDIR = '/bagpipe_converter';
-const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${pyodideVersion}/full/`;
-const PUBLIC_CONVERTER_URL = `${import.meta.env?.BASE_URL?.replace(/\/?$/, '/') ?? '/'}converter/`;
-const CONVERTER_LOAD_ERROR =
-  'The conversion engine could not load. Check your internet connection and retry; your selected source files remain on this device.';
+const APP_BASE_URL = `${import.meta.env?.BASE_URL?.replace(/\/?$/, '/') ?? '/'}`;
+const IS_OFFLINE_BUILD = import.meta.env?.MODE === 'offline';
+const PYODIDE_INDEX_URL = IS_OFFLINE_BUILD
+  ? `${APP_BASE_URL}pyodide/`
+  : `https://cdn.jsdelivr.net/pyodide/v${pyodideVersion}/full/`;
+const PUBLIC_CONVERTER_URL = `${APP_BASE_URL}converter/`;
+const CONVERTER_LOAD_ERROR = IS_OFFLINE_BUILD
+  ? 'The local conversion engine could not load. Restart the offline launcher and retry; your selected source files remain on this device.'
+  : 'The conversion engine could not load. Check your internet connection and retry; your selected source files remain on this device.';
 
 let pyodidePromise: Promise<PyodideInterface> | undefined;
 let pythonStderr = '';

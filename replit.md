@@ -5,6 +5,7 @@ A browser-based utility for batch-converting Bagpipe Music Writer `.bmw` and `.b
 ## Run & Operate
 
 - `pnpm --filter @workspace/bagpipe-abc-converter run dev` — run the converter
+- `pnpm --filter @workspace/bagpipe-abc-converter run package:offline` — build the downloadable offline bundle (requires Go and zip on the build machine)
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
@@ -32,7 +33,7 @@ The converter does not use the API server or database.
 ## Architecture decisions
 
 - Keep selected source files in the browser; no score content is uploaded or persisted.
-- Load the Pyodide runtime from its CDN on first conversion, then execute the converter locally in WebAssembly.
+- The hosted app loads Pyodide from its CDN on first conversion; the downloadable offline bundle includes the runtime and loads it locally.
 - Separate outputs download as a ZIP so the selected directory structure is preserved.
 - Duplicate detection compares normalized music and meter/key, not filenames or tune metadata; the first matching score is kept.
 - Conversion supports only `.bmw` and `.bww` to ABC. Reverse conversion and `.pio` are out of scope.
@@ -48,7 +49,7 @@ Users can convert individual score files or entire directory trees, export eithe
 
 ## Gotchas
 
-- The first conversion needs an internet connection to download the Pyodide runtime; score files remain local.
+- The hosted app needs an internet connection for the first Pyodide download; the offline bundle needs no internet or runtime prerequisite on the user's computer.
 - Converter source is distributed under GPL-3.0-or-later, and its Piobaireachd token reference data is CC BY 4.0. See `artifacts/bagpipe-abc-converter/public/converter/NOTICE.txt`.
 
 ## Pointers

@@ -15,3 +15,17 @@ storage_uri = "gcs://replit-rams-assets-reed/rams/assets/conversation:e4f7b994-8
 storage_version_token = "1798322521544973"
 content_type = "application/octet-stream"
 source_uri = "file://attached_assets/amazing-grace.abc"
+
+[[outputs]]
+id = "FW7ASbth9haiaAJkp2hYa"
+uri = "file://generated-artifacts/bagpipe-abc-offline.zip"
+type = "unspecified"
+title = "Bagpipe ABC Converter — offline bundle"
+description = "Offline package for Windows x64, macOS Intel, and Apple Silicon. Includes bundled conversion runtime and launchers for the default browser. Users need no Node.js, Python, Go, or internet connection."
+logical_id = "54002dd4-ffd8-437c-aec7-541a76590729"
+content_hash = "sha256:0f20a29bce4707dd95005bdf2f9da48455a6815dcad681fab2c7c1be92123187"
+size = 14607238
+mtime_ms = 1798327615533
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:208665ef-689a-42e9-bf0d-1e7a1ab3e59f/54002dd4-ffd8-437c-aec7-541a76590729/2e4abbff-4faf-431a-9674-17b215818482"
+storage_version_token = "1798327674683624"
+content_type = "application/octet-stream"
