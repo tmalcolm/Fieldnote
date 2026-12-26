@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadPyodide, type PyodideInterface } from 'pyodide';
+import { convertSources, type SourceFile } from '../src/lib/conversion.ts';
+
+test('retries a failed first load with the same local score file', async () => {
+  const originalFetch = globalThis.fetch;
+  const fetchedUrls: string[] = [];
+  globalThis.fetch = async (input: string | URL | Request) => {
+    const url = String(input);
+    fetchedUrls.push(url);
+    return new Response('bundled converter resource');
+  };
+
+  const scoreFile = new File(['local score bytes'], 'march.bww', {
+    lastModified: 123,
+  });
+  let localReads = 0;
+  const readLocalFile = scoreFile.arrayBuffer.bind(scoreFile);
+  Object.defineProperty(scoreFile, 'arrayBuffer', {
+    value: async () => {
+      localReads += 1;
+      return readLocalFile();
+    },
+  });
+  const source: SourceFile = { file: scoreFile, path: 'folder/march.bww' };
+
+  const abc = 'X:1\nT:Recovered tune\nM:4/4\nL:1/8\nK:D\nDEFG';
+  const pyodide = {
+    FS: { mkdirTree: () => undefined, writeFile: () => undefined },
+    runPythonAsync: async (code: string) =>
+      code.includes('from bww_abc.converter import convert') ? undefined : abc,
+  } as unknown as PyodideInterface;
+
+  let attempts = 0;
+  const loader: typeof loadPyodide = async () => {
+    attempts += 1;
+    if (attempts === 1) throw new TypeError('simulated network failure');
+    return pyodide;
+  };
+
+  try {
+    const failed = await convertSources([source], undefined, loader);
+    assert.equal(failed.length, 1);
+    assert.equal(failed[0].loadError, true);
+    assert.match(failed[0].error ?? '', /check your internet connection and retry/i);
+    assert.match(failed[0].error ?? '', /remain on this device/i);
+    assert.equal(localReads, 0, 'the file is not read until the engine is ready');
+
+    const retried = await convertSources([source], undefined, loader);
+    assert.equal(attempts, 2, 'a failed engine initialization is attempted again');
+    assert.equal(retried.length, 1);
+    assert.equal(retried[0].loadError, undefined);
+    assert.equal(retried[0].abc, abc);
+    assert.equal(source.file, scoreFile, 'retry uses the original selected File object');
+    assert.equal(localReads, 1, 'the selected file is read locally during conversion');
+    assert.ok(fetchedUrls.length > 0, 'the bundled converter resources were loaded');
+    assert.ok(
+      fetchedUrls.every((url) => !url.includes('march.bww')),
+      'no network request contains the selected score file',
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

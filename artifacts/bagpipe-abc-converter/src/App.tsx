@@ -22,7 +22,7 @@ function Home() {
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [format, setFormat] = useState<'separate' | 'collection'>('separate');
   const [dragging, setDragging] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; kind: 'info' | 'warning' } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; kind: 'info' | 'warning'; retry?: boolean } | null>(null);
   const [selectedTune, setSelectedTune] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const directoryInput = useRef<HTMLInputElement>(null);
@@ -76,7 +76,16 @@ function Home() {
       setTunes(converted);
       setSelectedTune(converted[0]?.id ?? null);
       const errors = converted.filter((tune) => tune.error).length;
-      setNotice({ text: errors ? `Finished with ${errors} file${errors === 1 ? '' : 's'} that could not be converted. Review the results below.` : `${converted.length} tune${converted.length === 1 ? '' : 's'} converted. Ready to export.`, kind: errors ? 'warning' : 'info' });
+      const engineFailed = converted.some((tune) => tune.loadError);
+      setNotice({
+        text: engineFailed
+          ? 'The conversion engine could not load. Check your internet connection and retry; your selected source files remain on this device.'
+          : errors
+            ? `Finished with ${errors} file${errors === 1 ? '' : 's'} that could not be converted. Review the results below.`
+            : `${converted.length} tune${converted.length === 1 ? '' : 's'} converted. Ready to export.`,
+        kind: errors ? 'warning' : 'info',
+        retry: engineFailed,
+      });
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : 'Conversion did not finish. Please try again.', kind: 'warning' });
     } finally {
@@ -164,7 +173,7 @@ function Home() {
             <div className="local-note"><LockKeyhole size={14} style={{ flexShrink: 0, marginTop: 1 }} /><span>Conversion happens here, on your device. No upload, sync, or server copy.</span></div>
           </aside>
         </div>
-        {notice && <div className={`notice ${notice.kind === 'info' ? 'info' : ''}`} role="status" data-testid="status-operation">{notice.kind === 'warning' ? <AlertTriangle size={15} /> : <Check size={15} />}{notice.text}</div>}
+        {notice && <div className={`notice ${notice.kind === 'info' ? 'info' : ''}`} role="status" data-testid="status-operation">{notice.kind === 'warning' ? <AlertTriangle size={15} /> : <Check size={15} />}{notice.text}{notice.retry && <button className="btn btn-primary" onClick={runConversion} disabled={busy} data-testid="button-retry-conversion">Retry conversion</button>}</div>}
         {tunes.length > 0 && <section className="panel results" data-testid="section-conversion-results">
           <div className="results-head">
             <div><div className="result-title result-success"><CheckCheck size={18} /> Conversion results</div><div className="result-count" data-testid="text-result-summary">{successfulCount} ready · {tunes.length - successfulCount} failed · {tunes.reduce((sum, tune) => sum + tune.warnings.length, 0)} notes</div></div>

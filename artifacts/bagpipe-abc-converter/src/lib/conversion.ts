@@ -14,6 +14,7 @@ export type ConvertedTune = {
   abc: string;
   warnings: string[];
   error?: string;
+  loadError?: boolean;
 };
 
 type ConsolidationResult = {
@@ -30,15 +31,17 @@ const CONVERTER_FILES = [
 
 const PYTHON_WORKDIR = '/bagpipe_converter';
 const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${pyodideVersion}/full/`;
-const PUBLIC_CONVERTER_URL = `${import.meta.env.BASE_URL}converter/`;
+const PUBLIC_CONVERTER_URL = `${import.meta.env?.BASE_URL?.replace(/\/?$/, '/') ?? '/'}converter/`;
+const CONVERTER_LOAD_ERROR =
+  'The conversion engine could not load. Check your internet connection and retry; your selected source files remain on this device.';
 
 let pyodidePromise: Promise<PyodideInterface> | undefined;
 let pythonStderr = '';
 let conversionQueue: Promise<void> = Promise.resolve();
 
-function getPyodide(): Promise<PyodideInterface> {
+function getPyodide(loader: typeof loadPyodide = loadPyodide): Promise<PyodideInterface> {
   if (!pyodidePromise) {
-    pyodidePromise = initializePyodide().catch((error: unknown) => {
+    pyodidePromise = initializePyodide(loader).catch((error: unknown) => {
       pyodidePromise = undefined;
       throw error;
     });
@@ -47,8 +50,10 @@ function getPyodide(): Promise<PyodideInterface> {
   return pyodidePromise;
 }
 
-async function initializePyodide(): Promise<PyodideInterface> {
-  const pyodide = await loadPyodide({
+async function initializePyodide(
+  loader: typeof loadPyodide = loadPyodide,
+): Promise<PyodideInterface> {
+  const pyodide = await loader({
     indexURL: PYODIDE_INDEX_URL,
     stdout: () => undefined,
     stderr: (message) => {
@@ -201,6 +206,7 @@ async function convertOne(
 export function convertSources(
   sources: SourceFile[],
   onProgress?: (done: number, total: number) => void,
+  loader: typeof loadPyodide = loadPyodide,
 ): Promise<ConvertedTune[]> {
   const run = conversionQueue.then(async () => {
     const candidates = sources.filter((source) => /\.(bmw|bww)$/i.test(source.path || source.file.name));
@@ -212,12 +218,8 @@ export function convertSources(
 
     let pyodide: PyodideInterface;
     try {
-      pyodide = await getPyodide();
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'The browser could not load the conversion engine. Check your internet connection and try again.';
+      pyodide = await getPyodide(loader);
+    } catch {
       return candidates.map((source) => ({
         id: `${source.path}:${source.file.size}:${source.file.lastModified}`,
         sourcePath: safeRelativePath(source.path || source.file.name),
@@ -225,7 +227,8 @@ export function convertSources(
         title: getBasename(source.path || source.file.name),
         abc: '',
         warnings: [],
-        error: message,
+        error: CONVERTER_LOAD_ERROR,
+        loadError: true,
       }));
     }
 
