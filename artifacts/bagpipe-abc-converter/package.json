@@ -12,10 +12,12 @@
     "test:converter": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "test:recovery": "node --experimental-strip-types --test tests/recovery.test.ts",
     "test:downloads": "node --experimental-strip-types --test tests/same-named-downloads.test.ts",
-    "package:offline": "node scripts/package-offline.mjs"
+    "package:offline": "node scripts/package-offline.mjs",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",
+    "@playwright/test": "^1.66.1",
     "@radix-ui/react-accordion": "^1.2.4",
     "@radix-ui/react-alert-dialog": "^1.1.7",
     "@radix-ui/react-aspect-ratio": "^1.1.3",
