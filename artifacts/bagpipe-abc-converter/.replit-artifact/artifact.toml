@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Bagpipe ABC Converter"
+description = "A local-first utility for converting Bagpipe Music Writer BMW and BWW files to ABC notation in batches, with folder-tree support, separate or collection output, and duplicate consolidation."
+version = "1.0.0"
+id = "artifacts/bagpipe-abc-converter"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 26107
+
+[services.development]
+run = "pnpm --filter @workspace/bagpipe-abc-converter run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/bagpipe-abc-converter", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/bagpipe-abc-converter/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "26107"
+BASE_PATH = "/"

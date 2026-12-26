@@ -1,0 +1,17 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "xuX8nfep4oWVNhK2AbZvK"
+uri = "file://.local/conversation-workspace/files/attached_assets/amazing-grace.abc"
+type = "unspecified"
+title = "Amazing Grace — ABC"
+description = "Converted ABC notation from the supplied legacy .bmw bagpipe score, preserving named grace-note embellishments."
+logical_id = "5bb51a73-2825-4bba-8e28-950d6548ad54"
+content_hash = "sha256:dcf007db101a7b4366a03a8093df5b054ff6a190c72f9b586e7db44d5ece4374"
+size = 400
+mtime_ms = 1798322515919
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/conversation:e4f7b994-8785-411a-ae25-296fa32cf5cd/5bb51a73-2825-4bba-8e28-950d6548ad54/cf5312e3-c5eb-4c26-a30a-fed764349275"
+storage_version_token = "1798322521544973"
+content_type = "application/octet-stream"
+source_uri = "file://attached_assets/amazing-grace.abc"

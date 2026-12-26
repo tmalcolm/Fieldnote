@@ -1,0 +1,11 @@
+Conversion engine attribution
+
+The bww_abc Python modules in this directory are from the bww-abc project:
+https://github.com/eeferg/bww-abc
+
+The converter is based on bww2abc.js by Jean-Francois Moine.
+These converter files are distributed under GNU GPL version 3 or later.
+The complete license is included as LICENSE in this directory.
+
+The converter runs in the user's browser through Pyodide. Score files are
+processed locally and are not sent to this application or the Pyodide CDN.

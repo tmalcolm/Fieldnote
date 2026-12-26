@@ -1,0 +1,225 @@
+import { type ChangeEvent, type DragEvent, type ReactNode, useMemo, useRef, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ErrorBoundary } from '@/components/error-boundary';
+import { Toaster } from '@/components/ui/toaster';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import NotFound from '@/pages/not-found';
+import { convertSources, consolidateTunes, downloadCollection, downloadSeparateZip, type ConvertedTune, type SourceFile } from '@/lib/conversion';
+import { Activity, AlertTriangle, ArrowDownToLine, AudioLines, Check, CheckCheck, ChevronDown, CircleHelp, FileAudio2, FileCode2, FolderOpen, FolderTree, HardDrive, LoaderCircle, LockKeyhole, Music2, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import {
+  Route,
+  Switch,
+  useLocation,
+  Router as WouterRouter,
+} from 'wouter';
+
+const queryClient = new QueryClient();
+
+function Home() {
+  const [sources, setSources] = useState<SourceFile[]>([]);
+  const [tunes, setTunes] = useState<ConvertedTune[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [format, setFormat] = useState<'separate' | 'collection'>('separate');
+  const [dragging, setDragging] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; kind: 'info' | 'warning' } | null>(null);
+  const [selectedTune, setSelectedTune] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const directoryInput = useRef<HTMLInputElement>(null);
+  const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
+  const successfulCount = tunes.filter((tune) => !tune.error).length;
+
+  const addFiles = (incoming: FileList | File[]) => {
+    const supported = Array.from(incoming).filter((file) => /\.(bmw|bww)$/i.test(file.name));
+    const rejected = incoming.length - supported.length;
+    if (rejected) setNotice({ text: `${rejected} unsupported file${rejected === 1 ? '' : 's'} skipped. Choose .bmw or .bww files only.`, kind: 'warning' });
+    if (!supported.length) return;
+    const prepared = supported.map((file) => {
+      const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+      return { file, path: relative || file.name };
+    });
+    setSources((current) => {
+      const paths = new Set(current.map((entry) => entry.path));
+      const additions = prepared.filter((entry) => !paths.has(entry.path));
+      return [...current, ...additions];
+    });
+    setTunes([]);
+    setSelectedTune(null);
+    setNotice({ text: `${supported.length} supported file${supported.length === 1 ? '' : 's'} ready. Your files remain on this device.`, kind: 'info' });
+  };
+  const onFilesSelected = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.currentTarget.files) addFiles(event.currentTarget.files);
+    event.currentTarget.value = '';
+  };
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    addFiles(event.dataTransfer.files);
+  };
+  const removeSource = (path: string) => {
+    setSources((current) => current.filter((source) => source.path !== path));
+    setTunes([]);
+  };
+  const clearSources = () => {
+    setSources([]);
+    setTunes([]);
+    setSelectedTune(null);
+    setNotice(null);
+  };
+  const runConversion = async () => {
+    if (!sources.length || busy) return;
+    setBusy(true);
+    setProgress({ done: 0, total: sources.length });
+    setNotice(null);
+    try {
+      const converted = await convertSources(sources, (done, total) => setProgress({ done, total }));
+      setTunes(converted);
+      setSelectedTune(converted[0]?.id ?? null);
+      const errors = converted.filter((tune) => tune.error).length;
+      setNotice({ text: errors ? `Finished with ${errors} file${errors === 1 ? '' : 's'} that could not be converted. Review the results below.` : `${converted.length} tune${converted.length === 1 ? '' : 's'} converted. Ready to export.`, kind: errors ? 'warning' : 'info' });
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : 'Conversion did not finish. Please try again.', kind: 'warning' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const consolidate = () => {
+    const result = consolidateTunes(tunes);
+    setTunes(result.tunes);
+    setSelectedTune(result.tunes[0]?.id ?? null);
+    setNotice({ text: result.removed.length ? `${result.removed.length} duplicate tune${result.removed.length === 1 ? '' : 's'} removed from this export. Original source files are unchanged.` : 'No duplicate tunes found. Your converted results are unchanged.', kind: 'info' });
+  };
+  const exportResults = async () => {
+    if (!successfulCount) return;
+    const validTunes = tunes.filter((tune) => !tune.error);
+    try {
+      if (format === 'separate') await downloadSeparateZip(validTunes);
+      else downloadCollection(validTunes);
+      setNotice({ text: format === 'separate' ? 'ZIP archive prepared with folders preserved.' : 'ABC collection downloaded.', kind: 'info' });
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : 'Download could not be prepared. Please try again.', kind: 'warning' });
+    }
+  };
+  const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand" data-testid="text-brand"><span className="brand-mark"><AudioLines size={19} strokeWidth={1.8} /></span><span>Fieldnote <span style={{ fontWeight: 500, color: '#82877e' }}>/ tune tools</span></span></div>
+        <div className="top-meta" data-testid="status-local-processing"><span className="led" /> Runs entirely in your browser <LockKeyhole size={13} /></div>
+      </header>
+      <main className="main">
+        <div className="hero">
+          <div>
+            <div className="eyebrow">A small workshop for your tune library</div>
+            <h1>Bagpipe tunes,<br /><span style={{ color: '#287766' }}>made portable.</span></h1>
+            <p>Turn your BMW and BWW score files into clean ABC notation. Your source files never leave this browser.</p>
+          </div>
+          <div className="hero-note" data-testid="status-privacy"><ShieldCheck size={16} color="#297564" /> Private by design <span style={{ color: '#b7b2a5' }}>·</span> no uploads, no account</div>
+        </div>
+        <div className="workbench">
+          <section className="panel source-panel" aria-label="Source files">
+            <div className="section-head">
+              <div><div className="section-title"><span className="step-number">01</span> Bring in your source files</div><p className="section-sub">Select a few scores or sweep through a whole folder.</p></div>
+              <span className="count-pill" data-testid="text-file-count">{sources.length} FILE{sources.length === 1 ? '' : 'S'}</span>
+            </div>
+            <div className={`dropzone ${dragging ? 'dragging' : ''}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop} data-testid="dropzone-source-files">
+              <span className="drop-icon"><Upload size={18} /></span><strong>Drop your bagpipe files here</strong><p>BMW / BWW only · folders keep their original structure</p>
+              <div className="file-actions">
+                <button className="btn btn-primary" onClick={() => fileInput.current?.click()} data-testid="button-add-files"><Plus size={14} /> Choose files</button>
+                <button className="btn" onClick={() => directoryInput.current?.click()} data-testid="button-add-folder"><FolderTree size={14} /> Choose folder</button>
+              </div>
+              <input ref={fileInput} type="file" accept=".bmw,.bww" multiple hidden onChange={onFilesSelected} data-testid="input-source-files" />
+              <input ref={directoryInput} type="file" accept=".bmw,.bww" multiple hidden {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} onChange={onFilesSelected} data-testid="input-source-folder" />
+            </div>
+            <div className="source-list">
+              <div className="list-label"><span>Selected source files</span>{sources.length > 0 && <button className="btn btn-quiet" onClick={clearSources} data-testid="button-clear-files"><Trash2 size={12} /> Clear all</button>}</div>
+              {sources.length ? sources.map(({ file, path }) => (
+                <div className="source-row" key={path} data-testid={`row-source-${path}`}>
+                  <span className="file-glyph"><FileAudio2 size={16} /></span>
+                  <div className="source-info"><div className="source-name" title={file.name}>{file.name}</div><div className="source-path" title={path}>{path.includes('/') ? path : `Library root / ${path}`}</div></div>
+                  <span className="file-size">{formatBytes(file.size)}</span>
+                  <button className="icon-btn" aria-label={`Remove ${file.name}`} onClick={() => removeSource(path)} data-testid={`button-remove-${path}`}><X size={15} /></button>
+                </div>
+              )) : <div className="empty-files" data-testid="empty-source-files"><span className="empty-mark"><FolderOpen size={16} /></span><div>Your library is waiting.</div></div>}
+            </div>
+            <div className="list-label" style={{ borderTop: '1px solid #eeece3', paddingTop: 13, marginTop: 4 }}>
+              <span><HardDrive size={12} style={{ verticalAlign: 'middle', marginRight: 6 }} />{sources.length} files · {formatBytes(totalBytes)} total</span><span>ACCEPTED: .BMW · .BWW</span>
+            </div>
+          </section>
+          <aside className="panel action-panel">
+            <div className="section-title"><span className="step-number">02</span> Choose your output</div>
+            <h2 style={{ marginTop: 15 }}>A one-way trip<br />to ABC.</h2>
+            <p className="intro">Pick the arrangement that suits the way you work. Nothing edits your original files.</p>
+            <label className={`choice ${format === 'separate' ? 'selected' : ''}`} data-testid="choice-separate">
+              <input type="radio" name="output-format" checked={format === 'separate'} onChange={() => setFormat('separate')} data-testid="radio-separate" />
+              <span className="choice-copy"><span className="choice-name">Separate ABC files</span><span className="choice-desc">One tune per file, bundled in a ZIP with folders preserved.</span></span><FolderTree size={16} color="#678074" />
+            </label>
+            <label className={`choice ${format === 'collection' ? 'selected' : ''}`} data-testid="choice-collection">
+              <input type="radio" name="output-format" checked={format === 'collection'} onChange={() => setFormat('collection')} data-testid="radio-collection" />
+              <span className="choice-copy"><span className="choice-name">One ABC collection</span><span className="choice-desc">All converted tunes together in one multi-tune ABC file.</span></span><FileCode2 size={16} color="#678074" />
+            </label>
+            <button className="btn btn-primary convert-cta" onClick={runConversion} disabled={!sources.length || busy} data-testid="button-convert">{busy ? <><LoaderCircle size={15} className="spin" /> Converting tunes…</> : <><Music2 size={15} /> Convert to ABC <ArrowDownToLine size={14} /></>}</button>
+            {busy && <div className="progress-wrap" data-testid="status-conversion-progress"><div className="progress-meta"><span>Reading source scores</span><span>{progress.done} / {progress.total}</span></div><div className="progress-track"><span style={{ width: `${progress.total ? progress.done / progress.total * 100 : 0}%` }} /></div></div>}
+            <div className="local-note"><LockKeyhole size={14} style={{ flexShrink: 0, marginTop: 1 }} /><span>Conversion happens here, on your device. No upload, sync, or server copy.</span></div>
+          </aside>
+        </div>
+        {notice && <div className={`notice ${notice.kind === 'info' ? 'info' : ''}`} role="status" data-testid="status-operation">{notice.kind === 'warning' ? <AlertTriangle size={15} /> : <Check size={15} />}{notice.text}</div>}
+        {tunes.length > 0 && <section className="panel results" data-testid="section-conversion-results">
+          <div className="results-head">
+            <div><div className="result-title result-success"><CheckCheck size={18} /> Conversion results</div><div className="result-count" data-testid="text-result-summary">{successfulCount} ready · {tunes.length - successfulCount} failed · {tunes.reduce((sum, tune) => sum + tune.warnings.length, 0)} notes</div></div>
+            <div className="result-actions">
+              <button className="btn" onClick={consolidate} disabled={!successfulCount} data-testid="button-consolidate"><Activity size={14} /> Consolidate duplicates</button>
+              <button className="btn btn-primary" onClick={exportResults} disabled={!successfulCount} data-testid="button-download"><ArrowDownToLine size={14} /> {format === 'separate' ? 'Download ZIP' : 'Download collection'}</button>
+            </div>
+          </div>
+          {tunes.map((tune) => (
+            <div className="result-row" key={tune.id} data-testid={`row-result-${tune.id}`}>
+              <button className="result-main" onClick={() => setSelectedTune(selectedTune === tune.id ? null : tune.id)} style={{ border: 0, background: 'transparent', padding: 0, textAlign: 'left', cursor: 'pointer' }} aria-expanded={selectedTune === tune.id} data-testid={`button-preview-${tune.id}`}>
+                <div className="result-heading"><strong>{tune.title || tune.outputPath}</strong><span className={`badge ${tune.error ? 'badge-error' : tune.warnings.length ? 'badge-warn' : 'badge-ok'}`}>{tune.error ? 'FAILED' : tune.warnings.length ? `${tune.warnings.length} NOTE${tune.warnings.length > 1 ? 'S' : ''}` : 'READY'}</span></div>
+                <div className="result-sub">{tune.error || tune.outputPath}</div>
+                {tune.warnings.map((warning, index) => <div className="warning-line" key={`${tune.id}-${index}`}><AlertTriangle size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />{warning}</div>)}
+              </button>
+              <button className="icon-btn" onClick={() => setSelectedTune(selectedTune === tune.id ? null : tune.id)} aria-label={`Preview ${tune.title}`} data-testid={`button-expand-${tune.id}`}><ChevronDown size={15} style={{ transform: selectedTune === tune.id ? 'rotate(180deg)' : undefined, transition: 'transform .2s' }} /></button>
+              {selectedTune === tune.id && !tune.error && <pre className="abc-preview" data-testid={`preview-abc-${tune.id}`}>{tune.abc}</pre>}
+            </div>
+          ))}
+        </section>}
+        <div className="footer"><span><CircleHelp size={13} /> BMW / BWW in · ABC out</span><span><ShieldCheck size={13} /> Scores stay local · engine loads on first use · No .pio</span><a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Converter license &amp; notices</a></div>
+      </main>
+    </div>
+  );
+}
+
+function Router() {
+  return (
+    // Keep a shared shell (sidebar, navbar) outside the boundary so it
+    // survives a page crash.
+    <RoutedErrorBoundary>
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route component={NotFound} />
+      </Switch>
+    </RoutedErrorBoundary>
+  );
+}
+
+function RoutedErrorBoundary({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
+  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <Router />
+        </WouterRouter>
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;
