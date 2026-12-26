@@ -10,7 +10,8 @@
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:converter": "python3 -m unittest discover -s tests -p 'test_*.py'",
-    "test:recovery": "node --experimental-strip-types --test tests/recovery.test.ts"
+    "test:recovery": "node --experimental-strip-types --test tests/recovery.test.ts",
+    "test:downloads": "node --experimental-strip-types --test tests/same-named-downloads.test.ts"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",
