@@ -130,6 +130,44 @@ test('retries when a bundled converter asset fails with the same local score fil
   }
 });
 
+test('keeps Python stderr warnings when a score conversion fails', async () => {
+  const { convertSources: convertWithFreshCache } = await import(
+    '../src/lib/conversion.ts?score-failure-warnings'
+  );
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('bundled converter resource');
+
+  let stderr: ((message: string) => void) | undefined;
+  const pyodide = {
+    FS: { mkdirTree: () => undefined, writeFile: () => undefined },
+    runPythonAsync: async (code: string) => {
+      if (!code.startsWith('convert(')) return undefined;
+      stderr?.('warning: score contains an unsupported ornament');
+      throw new Error('simulated conversion failure');
+    },
+  } as unknown as PyodideInterface;
+  const loader: typeof loadPyodide = async (options) => {
+    stderr = options.stderr;
+    return pyodide;
+  };
+
+  try {
+    const [result] = await convertWithFreshCache(
+      [{ file: new File(['score bytes'], 'failure.bww'), path: 'failure.bww' }],
+      undefined,
+      loader,
+    );
+
+    assert.equal(result.error, 'simulated conversion failure');
+    assert.deepEqual(result.warnings, [
+      'warning: score contains an unsupported ornament',
+    ]);
+    assert.equal(result.loadError, undefined, 'the initialized engine did not fail to load');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('returns format errors for unsupported files without loading the engine', async () => {
   const originalFetch = globalThis.fetch;
   const fetchedUrls: string[] = [];
