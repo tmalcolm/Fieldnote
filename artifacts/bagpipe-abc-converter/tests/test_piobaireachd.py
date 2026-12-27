@@ -86,6 +86,23 @@ def abc_pitches(sequence: str) -> str:
 
 
 class PiobaireachdConversionTests(unittest.TestCase):
+    def test_dotted_rhythm_pairs_keep_expected_durations(self) -> None:
+        cases = (
+            (8, "Ar_8 'a C_16", "a>c"),
+            (8, "Ar_16 C_8 'c", "a<c"),
+            (16, "A_16 'a C_32", "a>c"),
+            (16, "A_32 C_16 'c", "a<c"),
+            (16, "Ar_8 'a C_16", "a2>c2"),
+            (16, "Ar_16 C_8 'c", "a2<c2"),
+        )
+
+        for unit, music, expected in cases:
+            with self.subTest(unit=unit, music=music):
+                source = f"Bagpipe Music Writer Gold\n& 4_4 {music}\n"
+                abc = convert(source, filename="dotted-pair.bww", unit=unit)
+
+                self.assertIn(f"L:1/{unit}\nK:HP\n{expected}", abc)
+
     def test_every_reference_movement_converts_to_its_abc_pitch_sequence(self) -> None:
         movements = movement_records()
         self.assertEqual(len(movements), 116, "reference movement count changed")
