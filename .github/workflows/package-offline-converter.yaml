@@ -1,10 +1,10 @@
-name: Package offline converter
+name: Package Fieldnote offline app
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - ".github/workflows/package-offline-converter.yml"
+      - ".github/workflows/package-offline-converter.yaml"
       - "artifacts/bagpipe-abc-converter/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   package:
-    name: Build Windows and macOS downloads
+    name: Build Fieldnote downloads
     runs-on: ubuntu-latest
     steps:
       - name: Check out project
@@ -45,16 +45,16 @@ jobs:
       - name: Build offline packages
         run: pnpm --filter @workspace/bagpipe-abc-converter run package:offline
 
-      - name: Upload Windows ZIP
+      - name: Upload Fieldnote Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: bagpipe-abc-windows
-          path: generated-artifacts/bagpipe-abc-windows/
+          name: fieldnote-windows
+          path: generated-artifacts/fieldnote-windows/
           if-no-files-found: error
 
-      - name: Upload macOS ZIP
+      - name: Upload Fieldnote macOS package
         uses: actions/upload-artifact@v4
         with:
-          name: bagpipe-abc-macos
-          path: generated-artifacts/bagpipe-abc-macos/
+          name: fieldnote-macos
+          path: generated-artifacts/fieldnote-macos/
           if-no-files-found: error

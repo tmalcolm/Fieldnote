@@ -8,7 +8,7 @@ const artifactDir = path.resolve(scriptDir, '..');
 const workspaceDir = path.resolve(artifactDir, '../..');
 const offlineSourceDir = path.join(artifactDir, 'offline');
 const generatedDir = path.join(workspaceDir, 'generated-artifacts');
-const packageName = 'bagpipe-abc-offline';
+const packageName = 'fieldnote-offline';
 const packageDir = path.join(generatedDir, packageName);
 const siteDir = path.join(packageDir, 'site');
 const archivePath = path.join(generatedDir, `${packageName}.zip`);
@@ -115,12 +115,12 @@ console.log(`Bundle size: ${(archiveStats.size / (1024 * 1024)).toFixed(1)} MB`)
 
 const platformPackages = [
   {
-    name: 'bagpipe-abc-windows',
+    name: 'fieldnote-windows',
     launcher: 'launch-windows.bat',
     binaries: ['bagpipe-server-windows-amd64.exe'],
   },
   {
-    name: 'bagpipe-abc-macos',
+    name: 'fieldnote-macos',
     launcher: 'launch-macos.command',
     binaries: ['bagpipe-server-macos-amd64', 'bagpipe-server-macos-arm64'],
   },

@@ -1,4 +1,4 @@
-Bagpipe ABC Converter — offline edition
+Fieldnote — offline edition
 
 This bundle contains the complete app, Pyodide runtime, converter sources,
 fonts, and local server binaries for Windows and macOS. End users do not need
@@ -10,7 +10,7 @@ browser is required.
 Run the generated bundle
 ------------------------
 
-1. Extract the complete bagpipe-abc-offline.zip archive.
+1. Extract the complete fieldnote-offline.zip archive.
 2. On Windows, double-click launch-windows.bat.
 3. On macOS, double-click launch-macos.command.
 4. The launcher starts a server bound only to this computer and opens the app

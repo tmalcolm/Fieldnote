@@ -1,16 +1,17 @@
-# Bagpipe ABC Converter
+# Fieldnote
 
-Convert Bagpipe Music Writer `.bmw` and `.bww` scores to ABC notation. The
-offline edition processes scores in your browser and does not upload them.
+Fieldnote converts Bagpipe Music Writer `.bmw` and `.bww` scores to ABC
+notation. The offline edition processes scores in your browser and does not
+upload them.
 
 ## Download the offline app
 
-The [Package offline converter workflow](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yml)
+The [Fieldnote offline packaging workflow](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yaml)
 creates separate Windows and macOS ZIP artifacts. Open its latest successful
 run and download the matching artifact:
 
-- [Windows x64 ZIP](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yml) — artifact name: `bagpipe-abc-windows`
-- [macOS ZIP](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yml) — artifact name: `bagpipe-abc-macos`
+- [Windows x64 ZIP](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yaml) — artifact name: `fieldnote-windows`
+- [macOS ZIP](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yaml) — artifact name: `fieldnote-macos`
 
 GitHub attaches these ZIPs to individual workflow runs, so the links open the
 workflow page rather than pointing to a permanent, run-specific file URL. The
@@ -48,5 +49,5 @@ pnpm --filter @workspace/bagpipe-abc-converter run package:offline
 The build also requires Go and `zip`. Generated files are written to
 `generated-artifacts/`.
 
-See the [offline packaging workflow](.github/workflows/package-offline-converter.yml)
+See the [offline packaging workflow](.github/workflows/package-offline-converter.yaml)
 for CI setup.

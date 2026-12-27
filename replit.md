@@ -1,6 +1,6 @@
-# Bagpipe ABC Converter
+# Fieldnote
 
-A browser-based utility for batch-converting Bagpipe Music Writer `.bmw` and `.bww` scores into ABC notation.
+Fieldnote is a browser-based utility for batch-converting Bagpipe Music Writer `.bmw` and `.bww` scores into ABC notation.
 
 ## Run & Operate
 

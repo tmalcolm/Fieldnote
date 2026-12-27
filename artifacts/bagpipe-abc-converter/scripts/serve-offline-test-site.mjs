@@ -8,7 +8,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const artifactDir = path.resolve(scriptDir, '..');
 const siteDir = path.resolve(
   artifactDir,
-  '../../generated-artifacts/bagpipe-abc-offline/site',
+  '../../generated-artifacts/fieldnote-offline/site',
 );
 const port = Number(process.env.OFFLINE_TEST_PORT || 26109);
 const mimeTypes = new Map([

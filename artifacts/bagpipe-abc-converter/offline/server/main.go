@@ -51,7 +51,7 @@ func main() {
 	}()
 
 	appURL := "http://" + listener.Addr().String() + "/"
-	fmt.Printf("Bagpipe ABC Converter is available at %s\n", appURL)
+	fmt.Printf("Fieldnote is available at %s\n", appURL)
 	fmt.Println("This server listens only on this computer. Press Ctrl+C to stop it.")
 
 	if *openBrowserFlag {
