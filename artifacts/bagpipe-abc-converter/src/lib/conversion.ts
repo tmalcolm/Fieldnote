@@ -103,9 +103,24 @@ function getBasename(path: string): string {
 
 function safeRelativePath(path: string): string {
   return path
-    .replace(/\\/g, '/')
+    .replace(/[\\\u2215\u2044\uFF0F\u29F8]/g, '/')
     .split('/')
-    .filter((part) => part && part !== '.' && part !== '..')
+    .flatMap((part, index) => {
+      const normalized = part.trim();
+      if (
+        !normalized ||
+        normalized === '.' ||
+        /^\.{2}[. ]*$/.test(normalized)
+      ) {
+        return [];
+      }
+
+      // A drive prefix is absolute on Windows; colons can also name alternate
+      // data streams there, so neither belongs in an archive path component.
+      const withoutDrive = index === 0 ? normalized.replace(/^[a-z]:/i, '') : normalized;
+      const safePart = withoutDrive.replace(/:/g, '');
+      return safePart && safePart !== '.' && safePart !== '..' ? [safePart] : [];
+    })
     .join('/');
 }
 
@@ -126,7 +141,7 @@ function getTitle(abc: string, fallback: string): string {
 function uniqueOutputPaths(tunes: ConvertedTune[]): ConvertedTune[] {
   const used = new Set<string>();
   return tunes.map((tune) => {
-    const original = safeRelativePath(tune.outputPath);
+    const original = safeRelativePath(tune.outputPath) || 'tune.abc';
     if (!used.has(original.toLowerCase())) {
       used.add(original.toLowerCase());
       return { ...tune, outputPath: original };
@@ -305,14 +320,14 @@ function successfulTunes(tunes: ConvertedTune[]): ConvertedTune[] {
 }
 
 export async function downloadSeparateZip(tunes: ConvertedTune[]): Promise<void> {
-  const entries = successfulTunes(tunes);
+  const entries = uniqueOutputPaths(successfulTunes(tunes));
   if (entries.length === 0) {
     throw new Error('There are no successful conversions to download.');
   }
 
   const archive: Record<string, Uint8Array> = {};
   for (const tune of entries) {
-    archive[safeRelativePath(tune.outputPath)] = new TextEncoder().encode(tune.abc);
+    archive[tune.outputPath] = new TextEncoder().encode(tune.abc);
   }
 
   const zipped = zipSync(archive, { level: 6 });

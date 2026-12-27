@@ -20,6 +20,8 @@ test('keeps same-named tunes from different folders in both downloads', async ()
   const abcByFolder = {
     north: 'X:1\nT:North March\nM:4/4\nL:1/8\nK:D\nDEFGABcd',
     south: 'X:1\nT:South March\nM:4/4\nL:1/8\nK:G\nGABcdefg',
+    branch: 'X:1\nT:Branch March\nM:4/4\nL:1/8\nK:A\nABcdefga',
+    drive: 'X:1\nT:Drive March\nM:4/4\nL:1/8\nK:F\nFGABcdef',
   };
 
   globalThis.fetch = async (input: string | URL | Request) => {
@@ -59,27 +61,42 @@ test('keeps same-named tunes from different folders in both downloads', async ()
     FS: { mkdirTree: () => undefined, writeFile: () => undefined },
     runPythonAsync: async (code: string) => {
       if (!code.startsWith('convert(')) return undefined;
-      return code.includes('north score') ? abcByFolder.north : abcByFolder.south;
+      if (code.includes('north score')) return abcByFolder.north;
+      if (code.includes('south score')) return abcByFolder.south;
+      if (code.includes('nested score')) return abcByFolder.branch;
+      return abcByFolder.drive;
     },
   } as unknown as PyodideInterface;
   const loader: typeof loadPyodide = async () => pyodide;
   const sources: SourceFile[] = [
     { file: new File(['north score'], 'march.bww'), path: 'north/march.bww' },
     { file: new File(['south score'], 'march.bww'), path: 'south/march.bww' },
+    {
+      file: new File(['nested score'], 'march.bww'),
+      path: '../safe∕branch\\nested//march.bww',
+    },
+    {
+      file: new File(['drive score'], 'march.bww'),
+      path: 'C:\\safe\\drive\\march.bww',
+    },
   ];
 
   try {
     const tunes = await convertSources(sources, undefined, loader);
 
-    assert.equal(tunes.length, 2);
-    assert.ok(tunes.every((tune) => !tune.error), 'both scores convert successfully');
+    assert.equal(tunes.length, 4);
+    assert.ok(tunes.every((tune) => !tune.error), 'all scores convert successfully');
     assert.deepEqual(tunes.map((tune) => tune.outputPath), [
       'north/march.abc',
       'south/march.abc',
+      'safe/branch/nested/march.abc',
+      'safe/drive/march.abc',
     ]);
     assert.deepEqual(tunes.map((tune) => tune.abc), [
       abcByFolder.north,
       abcByFolder.south,
+      abcByFolder.branch,
+      abcByFolder.drive,
     ]);
 
     await downloadSeparateZip(tunes);
@@ -87,14 +104,37 @@ test('keeps same-named tunes from different folders in both downloads', async ()
     const archive = unzipSync(new Uint8Array(await downloads[0].arrayBuffer()));
     assert.deepEqual(Object.keys(archive).sort(), [
       'north/march.abc',
+      'safe/branch/nested/march.abc',
+      'safe/drive/march.abc',
       'south/march.abc',
     ]);
+    for (const entryPath of Object.keys(archive)) {
+      assert.ok(!entryPath.startsWith('/'), `${entryPath} stays relative`);
+      assert.ok(!/^[a-z]:/i.test(entryPath), `${entryPath} has no drive prefix`);
+      assert.ok(!entryPath.includes('\\'), `${entryPath} uses ZIP separators`);
+      assert.ok(
+        entryPath.split('/').every((segment) => segment !== '..'),
+        `${entryPath} contains no parent-directory segments`,
+      );
+    }
     assert.equal(new TextDecoder().decode(archive['north/march.abc']), abcByFolder.north);
     assert.equal(new TextDecoder().decode(archive['south/march.abc']), abcByFolder.south);
 
+    await downloadSeparateZip([
+      { ...tunes[0], outputPath: '.. /archive\\safe//march.abc' },
+    ]);
+    const sanitizedArchive = unzipSync(
+      new Uint8Array(await downloads[1].arrayBuffer()),
+    );
+    assert.deepEqual(Object.keys(sanitizedArchive), ['archive/safe/march.abc']);
+    assert.equal(
+      new TextDecoder().decode(sanitizedArchive['archive/safe/march.abc']),
+      tunes[0].abc,
+    );
+
     downloadCollection(tunes);
-    assert.equal(downloads.length, 2);
-    const collection = await downloads[1].text();
+    assert.equal(downloads.length, 3);
+    const collection = await downloads[2].text();
     assert.match(collection, /X:1\nT:North March/);
     assert.match(collection, /X:2\nT:South March/);
     assert.match(collection, /DEFGABcd/);
