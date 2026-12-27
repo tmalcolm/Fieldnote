@@ -27,7 +27,7 @@ function Home() {
   const fileInput = useRef<HTMLInputElement>(null);
   const directoryInput = useRef<HTMLInputElement>(null);
   const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
-  const successfulCount = tunes.filter((tune) => !tune.error).length;
+  const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
 
   const addFiles = (incoming: FileList | File[]) => {
     const supported = Array.from(incoming).filter((file) => /\.(bmw|bww)$/i.test(file.name));
@@ -100,10 +100,9 @@ function Home() {
   };
   const exportResults = async () => {
     if (!successfulCount) return;
-    const validTunes = tunes.filter((tune) => !tune.error);
     try {
-      if (format === 'separate') await downloadSeparateZip(validTunes);
-      else downloadCollection(validTunes);
+      if (format === 'separate') await downloadSeparateZip(tunes);
+      else downloadCollection(tunes);
       setNotice({ text: format === 'separate' ? 'ZIP archive prepared with folders preserved.' : 'ABC collection downloaded.', kind: 'info' });
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : 'Download could not be prepared. Please try again.', kind: 'warning' });

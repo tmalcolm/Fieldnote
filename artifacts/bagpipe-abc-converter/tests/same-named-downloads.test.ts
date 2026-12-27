@@ -139,6 +139,55 @@ test('keeps same-named tunes from different folders in both downloads', async ()
     assert.match(collection, /X:2\nT:South March/);
     assert.match(collection, /DEFGABcd/);
     assert.match(collection, /GABcdefg/);
+
+    const failedTune = {
+      ...tunes[0],
+      id: 'failed-score',
+      sourcePath: 'failed/score.bww',
+      outputPath: 'failed/score.abc',
+      title: 'Failed Score',
+      abc: '',
+      error: 'This score could not be converted.',
+    };
+    const mixedTunes = [tunes[0], failedTune, tunes[1]];
+
+    await downloadSeparateZip(mixedTunes);
+    assert.equal(downloads.length, 4);
+    const mixedArchive = unzipSync(
+      new Uint8Array(await downloads[3].arrayBuffer()),
+    );
+    assert.deepEqual(Object.keys(mixedArchive).sort(), [
+      'north/march.abc',
+      'south/march.abc',
+    ]);
+    assert.equal(
+      new TextDecoder().decode(mixedArchive['north/march.abc']),
+      abcByFolder.north,
+    );
+    assert.equal(
+      new TextDecoder().decode(mixedArchive['south/march.abc']),
+      abcByFolder.south,
+    );
+    assert.ok(!Object.keys(mixedArchive).some((path) => path.includes('failed')));
+
+    downloadCollection(mixedTunes);
+    assert.equal(downloads.length, 5);
+    const mixedCollection = await downloads[4].text();
+    assert.match(mixedCollection, /X:1\nT:North March/);
+    assert.match(mixedCollection, /X:2\nT:South March/);
+    assert.match(mixedCollection, /DEFGABcd/);
+    assert.match(mixedCollection, /GABcdefg/);
+    assert.doesNotMatch(mixedCollection, /Failed Score|This score could not be converted/);
+
+    const noSuccessfulTunes = [failedTune, { ...tunes[0], abc: '  ' }];
+    await assert.rejects(
+      downloadSeparateZip(noSuccessfulTunes),
+      /There are no successful conversions to download\./,
+    );
+    assert.throws(
+      () => downloadCollection(noSuccessfulTunes),
+      /There are no successful conversions to download\./,
+    );
     assert.ok(fetchedUrls.length > 0, 'the bundled converter resources were loaded');
   } finally {
     globalThis.fetch = originalFetch;
