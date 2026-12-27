@@ -5,7 +5,7 @@ A browser-based utility for batch-converting Bagpipe Music Writer `.bmw` and `.b
 ## Run & Operate
 
 - `pnpm --filter @workspace/bagpipe-abc-converter run dev` — run the converter
-- `pnpm --filter @workspace/bagpipe-abc-converter run package:offline` — build the downloadable offline bundle (requires Go and zip on the build machine)
+- `pnpm --filter @workspace/bagpipe-abc-converter run package:offline` — build the combined bundle and Windows/macOS packages (requires Go and zip)
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages

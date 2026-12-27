@@ -1,0 +1,60 @@
+name: Package offline converter
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/package-offline-converter.yml"
+      - "artifacts/bagpipe-abc-converter/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build Windows and macOS downloads
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: artifacts/bagpipe-abc-converter/offline/server/go.mod
+          cache-dependency-path: artifacts/bagpipe-abc-converter/offline/server/go.mod
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build offline packages
+        run: pnpm --filter @workspace/bagpipe-abc-converter run package:offline
+
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: bagpipe-abc-windows
+          path: generated-artifacts/bagpipe-abc-windows/
+          if-no-files-found: error
+
+      - name: Upload macOS ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: bagpipe-abc-macos
+          path: generated-artifacts/bagpipe-abc-macos/
+          if-no-files-found: error

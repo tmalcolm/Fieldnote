@@ -112,3 +112,51 @@ const archiveStats = await stat(archivePath);
 
 console.log(`Offline bundle created: ${path.relative(workspaceDir, archivePath)}`);
 console.log(`Bundle size: ${(archiveStats.size / (1024 * 1024)).toFixed(1)} MB`);
+
+const platformPackages = [
+  {
+    name: 'bagpipe-abc-windows',
+    launcher: 'launch-windows.bat',
+    binaries: ['bagpipe-server-windows-amd64.exe'],
+  },
+  {
+    name: 'bagpipe-abc-macos',
+    launcher: 'launch-macos.command',
+    binaries: ['bagpipe-server-macos-amd64', 'bagpipe-server-macos-arm64'],
+  },
+];
+
+for (const platform of platformPackages) {
+  const platformDir = path.join(generatedDir, platform.name);
+  await rm(platformDir, { recursive: true, force: true });
+  await mkdir(platformDir, { recursive: true });
+  await cp(siteDir, path.join(platformDir, 'site'), { recursive: true });
+  await cp(
+    path.join(packageDir, 'licenses'),
+    path.join(platformDir, 'licenses'),
+    { recursive: true },
+  );
+  await copyFile(
+    path.join(packageDir, 'README.txt'),
+    path.join(platformDir, 'README.txt'),
+  );
+  await copyFile(
+    path.join(packageDir, platform.launcher),
+    path.join(platformDir, platform.launcher),
+  );
+  await mkdir(path.join(platformDir, 'bin'), { recursive: true });
+
+  if (platform.launcher.endsWith('.command')) {
+    await chmod(path.join(platformDir, platform.launcher), 0o755);
+  }
+
+  for (const binary of platform.binaries) {
+    const destination = path.join(platformDir, 'bin', binary);
+    await copyFile(path.join(packageDir, 'bin', binary), destination);
+    if (!binary.endsWith('.exe')) {
+      await chmod(destination, 0o755);
+    }
+  }
+
+  console.log(`Platform package staged: ${path.relative(workspaceDir, platformDir)}`);
+}
