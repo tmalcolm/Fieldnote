@@ -129,3 +129,39 @@ test('retries when a bundled converter asset fails with the same local score fil
     globalThis.fetch = originalFetch;
   }
 });
+
+test('returns format errors for unsupported files without loading the engine', async () => {
+  const originalFetch = globalThis.fetch;
+  const fetchedUrls: string[] = [];
+  let loaderCalls = 0;
+  globalThis.fetch = async (input: string | URL | Request) => {
+    fetchedUrls.push(String(input));
+    return new Response('unexpected bundled converter resource');
+  };
+
+  const sources: SourceFile[] = [
+    { file: new File(['readme'], 'readme.txt'), path: 'folder/readme.txt' },
+    { file: new File(['image'], 'cover.png'), path: 'folder/cover.png' },
+  ];
+  const loader: typeof loadPyodide = async () => {
+    loaderCalls += 1;
+    throw new Error('the engine should not be initialized');
+  };
+
+  try {
+    const results = await convertSources(sources, undefined, loader);
+
+    assert.equal(results.length, sources.length);
+    assert.deepEqual(
+      results.map(({ sourcePath, error }) => ({ sourcePath, error })),
+      sources.map(({ path }) => ({
+        sourcePath: path,
+        error: 'Only .bmw and .bww input files are supported.',
+      })),
+    );
+    assert.equal(loaderCalls, 0, 'unsupported files do not initialize Pyodide');
+    assert.deepEqual(fetchedUrls, [], 'unsupported files do not fetch bundled resources');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

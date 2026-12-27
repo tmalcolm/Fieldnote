@@ -138,6 +138,24 @@ function getTitle(abc: string, fallback: string): string {
   return title || fallback.replace(/\.(bmw|bww)$/i, '') || 'Untitled tune';
 }
 
+function isSupportedSource(source: SourceFile): boolean {
+  return /\.(bmw|bww)$/i.test(source.path || source.file.name);
+}
+
+function unsupportedFormatResult(source: SourceFile): ConvertedTune {
+  const sourcePath = safeRelativePath(source.path || source.file.name);
+  const basename = getBasename(sourcePath);
+  return {
+    id: `${sourcePath}:${source.file.size}:${source.file.lastModified}`,
+    sourcePath,
+    outputPath: getOutputPath(sourcePath),
+    title: basename,
+    abc: '',
+    warnings: [],
+    error: 'Only .bmw and .bww input files are supported.',
+  };
+}
+
 function uniqueOutputPaths(tunes: ConvertedTune[]): ConvertedTune[] {
   const used = new Set<string>();
   return tunes.map((tune) => {
@@ -168,21 +186,8 @@ async function convertOne(
 ): Promise<ConvertedTune> {
   const sourcePath = safeRelativePath(source.path || source.file.name);
   const basename = getBasename(sourcePath);
-  const extension = basename.match(/\.([^.]+)$/)?.[1]?.toLowerCase();
   const id = `${sourcePath}:${source.file.size}:${source.file.lastModified}`;
   const outputPath = getOutputPath(sourcePath);
-
-  if (extension !== 'bmw' && extension !== 'bww') {
-    return {
-      id,
-      sourcePath,
-      outputPath,
-      title: basename,
-      abc: '',
-      warnings: [],
-      error: 'Only .bmw and .bww input files are supported.',
-    };
-  }
 
   try {
     const text = decodeScore(new Uint8Array(await source.file.arrayBuffer()));
@@ -229,36 +234,48 @@ export function convertSources(
   loader: typeof loadPyodide = loadPyodide,
 ): Promise<ConvertedTune[]> {
   const run = conversionQueue.then(async () => {
-    const candidates = sources.filter((source) => /\.(bmw|bww)$/i.test(source.path || source.file.name));
+    const candidates = sources.filter(isSupportedSource);
+    const resultsBySource = new Map<SourceFile, ConvertedTune>();
+    for (const source of sources) {
+      if (!isSupportedSource(source)) {
+        resultsBySource.set(source, unsupportedFormatResult(source));
+      }
+    }
+
     onProgress?.(0, candidates.length);
 
     if (candidates.length === 0) {
-      return [];
+      return sources.map((source) => resultsBySource.get(source)!);
     }
 
     let pyodide: PyodideInterface;
     try {
       pyodide = await getPyodide(loader);
     } catch {
-      return candidates.map((source) => ({
-        id: `${source.path}:${source.file.size}:${source.file.lastModified}`,
-        sourcePath: safeRelativePath(source.path || source.file.name),
-        outputPath: getOutputPath(source.path || source.file.name),
-        title: getBasename(source.path || source.file.name),
-        abc: '',
-        warnings: [],
-        error: CONVERTER_LOAD_ERROR,
-        loadError: true,
-      }));
+      for (const source of candidates) {
+        resultsBySource.set(source, {
+          id: `${source.path}:${source.file.size}:${source.file.lastModified}`,
+          sourcePath: safeRelativePath(source.path || source.file.name),
+          outputPath: getOutputPath(source.path || source.file.name),
+          title: getBasename(source.path || source.file.name),
+          abc: '',
+          warnings: [],
+          error: CONVERTER_LOAD_ERROR,
+          loadError: true,
+        });
+      }
+      return sources.map((source) => resultsBySource.get(source)!);
     }
 
-    const results: ConvertedTune[] = [];
+    let completed = 0;
     for (const source of candidates) {
-      results.push(await convertOne(pyodide, source));
-      onProgress?.(results.length, candidates.length);
+      const result = await convertOne(pyodide, source);
+      resultsBySource.set(source, result);
+      completed += 1;
+      onProgress?.(completed, candidates.length);
     }
 
-    return uniqueOutputPaths(results);
+    return uniqueOutputPaths(sources.map((source) => resultsBySource.get(source)!));
   });
 
   conversionQueue = run.then(
