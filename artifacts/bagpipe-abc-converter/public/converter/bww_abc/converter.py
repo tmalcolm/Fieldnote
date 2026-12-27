@@ -219,6 +219,9 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
     fermata = False
     tie_open = False      # a Gold ^ts is waiting for its ^te
     triplet_open = False  # a Gold ^3s is waiting for its ^3e
+    legacy_tie_at_staff_end: str | None = None
+    legacy_tie_in_staff: str | None = None
+    first_legacy_tie_on_staff = False
     note_starts: list[int] = []  # where each note (with its graces) starts in `measure`
     unit_start: int | None = None  # start of graces/accidental before the next note
     last_note_anchor: tuple[str, int, int] | None = None
@@ -238,10 +241,19 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
         if unit_start is None:
             unit_start = len(measure)
 
-    def old_tie() -> None:
+    def old_tie(marker: str) -> None:
         # Legacy ^t<pitch> follows the first note, sometimes after a barline or
         # at the start of the next staff: put '-' right after that note.
         nonlocal measure
+        nonlocal legacy_tie_in_staff, first_legacy_tie_on_staff
+        repeated_at_staff_break = (
+            first_legacy_tie_on_staff and marker == legacy_tie_at_staff_end
+        )
+        first_legacy_tie_on_staff = False
+        legacy_tie_in_staff = marker
+        if repeated_at_staff_break:
+            return
+
         # A tie across a staff break may be marked on both staves: tie once.
         if measure.strip():
             at = _TRAILING_BAR_RE.search(measure).start()
@@ -294,6 +306,8 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
     def process_tokens(tokens: list[str]) -> None:
         nonlocal measure, tie, pending_acc, beam, fermata, tie_open, triplet_open
         nonlocal unit_start, last_note_anchor
+        nonlocal legacy_tie_at_staff_end, legacy_tie_in_staff
+        nonlocal first_legacy_tie_on_staff
 
         k = 0
         while k < len(tokens):
@@ -302,6 +316,10 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
 
             if not t or t in _SKIP_TOKENS:
                 continue
+
+            if (legacy_tie_in_staff is not None and t != "!t"
+                    and not t.startswith("^t")):
+                legacy_tie_in_staff = None
 
             # --- Structural / barline tokens ---
 
@@ -314,6 +332,9 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
                 continue
 
             if t == "!t":
+                legacy_tie_at_staff_end = legacy_tie_in_staff
+                legacy_tie_in_staff = None
+                first_legacy_tie_on_staff = True
                 flush(" |")
                 continue
 
@@ -373,7 +394,7 @@ def convert(bww_text: str, filename: str = "input.bww", key_type: str = "HP", un
                     elif rest == "e" and tie_open:
                         tie_open = False  # Gold tie end
                     else:
-                        old_tie()  # legacy ^t<pitch>; ^te here is a tie on E
+                        old_tie(t)  # legacy ^t<pitch>; ^te here is a tie on E
                 elif ch in "23":
                     if rest == "s":
                         measure += "(" + ch

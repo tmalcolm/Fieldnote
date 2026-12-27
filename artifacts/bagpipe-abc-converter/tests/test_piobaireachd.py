@@ -204,7 +204,12 @@ class PiobaireachdConversionTests(unittest.TestCase):
                 self.assertIn("R:Test piobaireachd", abc)
                 self.assertIn(expected_music, abc)
                 self.assertIn(expected_durations, abc)
-                self.assertIn(expected_tie_across_barline, abc)
+                if fixture_name == "legacy-piobaireachd.bmw":
+                    music = abc.split("K:HP\n", 1)[1]
+                    self.assertIn(expected_tie_across_barline, music)
+                    self.assertEqual(music.count("-"), 1)
+                else:
+                    self.assertIn(expected_tie_across_barline, abc)
 
 
 if __name__ == "__main__":
