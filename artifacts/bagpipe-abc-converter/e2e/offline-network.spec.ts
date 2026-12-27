@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+const fixtures = [
+  fileURLToPath(new URL('./fixtures/legacy-piobaireachd.bmw', import.meta.url)),
+  fileURLToPath(new URL('./fixtures/gold-piobaireachd.bww', import.meta.url)),
+];
+
+function isLoopback(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname === '::1' ||
+    hostname === '[::1]' ||
+    hostname.startsWith('127.')
+  );
+}
+
+test('generated offline site converts BMW and BWW without external requests', async ({
+  context,
+  page,
+}) => {
+  const externalRequests: string[] = [];
+  await context.route('**/*', async (route) => {
+    const requestUrl = route.request().url();
+    const hostname = new URL(requestUrl).hostname;
+    if (isLoopback(hostname)) {
+      await route.continue();
+      return;
+    }
+
+    externalRequests.push(requestUrl);
+    console.error(`[offline-network-check] blocked external request: ${requestUrl}`);
+    test.info().annotations.push({
+      type: 'blocked-external-request',
+      description: requestUrl,
+    });
+    await route.abort('blockedbyclient');
+  });
+
+  try {
+    await page.goto('/');
+    await expect(page.getByTestId('text-brand')).toContainText('Fieldnote');
+    await page.getByTestId('input-source-files').setInputFiles(fixtures);
+    await expect(page.getByTestId('text-file-count')).toHaveText('2 FILES');
+    await page.getByTestId('button-convert').click();
+
+    const results = page.getByTestId('section-conversion-results');
+    await expect(results).toBeVisible({ timeout: 150_000 });
+    await expect(page.getByTestId('text-result-summary')).toContainText(
+      '2 ready · 0 failed',
+    );
+
+    const resultRows = results.locator('[data-testid^="row-result-"]');
+    await expect(resultRows).toHaveCount(2);
+    for (const row of await resultRows.all()) {
+      const previewButton = row.locator('[data-testid^="button-preview-"]');
+      if ((await previewButton.getAttribute('aria-expanded')) !== 'true') {
+        await previewButton.click();
+      }
+      const preview = row.locator('[data-testid^="preview-abc-"]');
+      await expect(preview).toContainText('K:');
+      await expect(preview).not.toBeEmpty();
+    }
+  } finally {
+    expect(
+      externalRequests,
+      `External requests were blocked:\n${externalRequests.join('\n') || '(none)'}`,
+    ).toEqual([]);
+  }
+});

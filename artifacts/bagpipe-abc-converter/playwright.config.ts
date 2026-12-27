@@ -5,6 +5,7 @@ const port = 26108;
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  testIgnore: '**/offline-network.spec.ts',
   fullyParallel: false,
   reporter: 'list',
   use: {
