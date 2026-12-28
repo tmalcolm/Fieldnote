@@ -240,3 +240,46 @@ test('long scores auto-scroll smoothly to keep the beat marker visible', async (
     .poll(() => viewport.evaluate((element) => element.scrollTop), { timeout: 3_000 })
     .toBeLessThan(maxScrollTop);
 });
+
+test('the next score line scrolls fully left to reveal its clef', async ({ page }) => {
+  await page.goto('/');
+  const wrappedScore = [
+    'X:1',
+    'T:Wrapped practice score',
+    'M:4/4',
+    'L:1/4',
+    'Q:1/4=280',
+    'K:C',
+    Array.from({ length: 8 }, () => 'CDEF|').join(''),
+  ].join('\n');
+  await page.getByTestId('input-abc-notation').fill(wrappedScore);
+  await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+  for (let zoomStep = 0; zoomStep < 10; zoomStep += 1) {
+    await page.getByTestId('button-score-zoom-in').click();
+  }
+
+  const viewport = page.getByTestId('score-viewport');
+  const score = page.getByTestId('score-container');
+  await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth))
+    .toBeGreaterThan(0);
+  await page.getByTestId('button-playback-start').click();
+  await expect(page.getByTestId('status-playback')).toHaveText('Playing');
+  await expect.poll(() => score.getAttribute('data-beat-line'), { timeout: 8_000 })
+    .toBe('0');
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft), { timeout: 4_000 })
+    .toBeGreaterThan(0);
+  await expect.poll(
+    async () => Number(await score.getAttribute('data-beat-line')),
+    { timeout: 8_000 },
+  ).toBeGreaterThan(0);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft), { timeout: 3_000 })
+    .toBe(0);
+
+  const clef = page.getByTestId('score-container').locator('svg .abcjs-clef').first();
+  await expect(clef).toBeVisible();
+  const [clefBox, viewportBox] = await Promise.all([clef.boundingBox(), viewport.boundingBox()]);
+  expect(clefBox).not.toBeNull();
+  expect(viewportBox).not.toBeNull();
+  expect(clefBox!.x).toBeGreaterThanOrEqual(viewportBox!.x);
+  expect(clefBox!.x + clefBox!.width).toBeLessThanOrEqual(viewportBox!.x + viewportBox!.width);
+});

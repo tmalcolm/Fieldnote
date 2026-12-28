@@ -78,6 +78,7 @@ function Home() {
   const activeQuarterBpmRef = useRef(bpm);
   const scoreTempoSignatureRef = useRef<string | null>(null);
   const scoreScrollTimeoutRef = useRef<number | null>(null);
+  const lastBeatLineRef = useRef<number | null>(null);
   const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
   const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
 
@@ -89,6 +90,8 @@ function Home() {
     const container = scoreContainerRef.current;
     if (!container) return;
     container.dataset.beatActive = 'false';
+    delete container.dataset.beatLine;
+    lastBeatLineRef.current = null;
     container.style.removeProperty('--beat-left');
     container.style.removeProperty('--beat-top');
   };
@@ -126,8 +129,21 @@ function Home() {
     container.style.setProperty('--beat-left', `${markerLeft}px`);
     container.style.setProperty('--beat-top', `${markerTop}px`);
     container.dataset.beatActive = 'true';
+    const beatLine = beatEvent?.line;
+    const startsNewLine = beatLine !== undefined
+      && lastBeatLineRef.current !== null
+      && beatLine !== lastBeatLineRef.current;
+    if (beatLine !== undefined) {
+      lastBeatLineRef.current = beatLine;
+      container.dataset.beatLine = String(beatLine);
+    }
     const viewport = container.closest<HTMLElement>('.abc-viewer__score-canvas');
-    if (!viewport || scoreScrollTimeoutRef.current !== null) return;
+    if (!viewport) return;
+    if (scoreScrollTimeoutRef.current !== null) {
+      if (!startsNewLine) return;
+      window.clearTimeout(scoreScrollTimeoutRef.current);
+      scoreScrollTimeoutRef.current = null;
+    }
     const viewportRect = viewport.getBoundingClientRect();
     const viewportLeft = viewportRect.left + viewport.clientLeft;
     const viewportTop = viewportRect.top + viewport.clientTop;
@@ -136,12 +152,14 @@ function Home() {
     const edgePadding = 28;
     const markerDiameter = 9;
     const markerRadius = markerDiameter / 2;
-    let nextScrollLeft = viewport.scrollLeft;
+    let nextScrollLeft = startsNewLine ? 0 : viewport.scrollLeft;
     let nextScrollTop = viewport.scrollTop;
-    if (markerScreenLeft - markerRadius < viewportLeft + edgePadding) {
-      nextScrollLeft += markerScreenLeft - markerRadius - (viewportLeft + edgePadding);
-    } else if (markerScreenLeft + markerRadius > viewportLeft + viewport.clientWidth - edgePadding) {
-      nextScrollLeft += markerScreenLeft + markerRadius - (viewportLeft + viewport.clientWidth - edgePadding);
+    if (!startsNewLine) {
+      if (markerScreenLeft - markerRadius < viewportLeft + edgePadding) {
+        nextScrollLeft += markerScreenLeft - markerRadius - (viewportLeft + edgePadding);
+      } else if (markerScreenLeft + markerRadius > viewportLeft + viewport.clientWidth - edgePadding) {
+        nextScrollLeft += markerScreenLeft + markerRadius - (viewportLeft + viewport.clientWidth - edgePadding);
+      }
     }
     if (markerScreenTop - markerRadius < viewportTop + edgePadding) {
       nextScrollTop += markerScreenTop - markerRadius - (viewportTop + edgePadding);
