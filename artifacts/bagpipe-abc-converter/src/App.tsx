@@ -117,14 +117,6 @@ function Home() {
         <div className="top-meta" data-testid="status-local-processing"><span className="led" /> Runs entirely in your browser <LockKeyhole size={13} /></div>
       </header>
       <main className="main">
-        <div className="hero">
-          <div>
-            <div className="eyebrow">A small workshop for your tune library</div>
-            <h1>Bagpipe tunes,<br /><span style={{ color: '#287766' }}>made portable.</span></h1>
-            <p>Turn your BMW and BWW score files into clean ABC notation. Your source files never leave this browser.</p>
-          </div>
-          <div className="hero-note" data-testid="status-privacy"><ShieldCheck size={16} color="#297564" /> Private by design <span style={{ color: '#b7b2a5' }}>·</span> no uploads, no account</div>
-        </div>
         <div className="workbench">
           <section className="panel source-panel" aria-label="Source files">
             <div className="section-head">

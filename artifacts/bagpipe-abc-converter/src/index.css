@@ -467,11 +467,6 @@ button:disabled { cursor: not-allowed; }
 .top-meta { display:flex;align-items:center;gap:9px;color:#64716e;font-size:11px;letter-spacing:.09em;text-transform:uppercase;font-weight:700; }
 .led { width:7px;height:7px;border-radius:50%;background:#3c947a;box-shadow:0 0 0 4px #3c947a1b; }
 .main { max-width:1250px;margin:0 auto;padding:48px clamp(20px,5vw,76px) 64px; }
-.eyebrow { font:500 11px var(--app-font-mono);letter-spacing:.13em;text-transform:uppercase;color:#a1664e; }
-.hero { display:flex;align-items:flex-end;justify-content:space-between;gap:32px;margin-bottom:34px; }
-.hero h1 { font:500 clamp(38px,5vw,62px)/.99 var(--app-font-serif);letter-spacing:-.045em;margin:12px 0 13px;max-width:650px; }
-.hero p { color:#727873;margin:0;font-size:14px;line-height:1.7;max-width:530px; }
-.hero-note { display:flex;align-items:center;gap:10px;padding:12px 15px;border:1px solid #d7d2c4;border-radius:8px;color:#59645f;background:#f8f5eb;font-size:11px;white-space:nowrap; }
 .workbench { display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start; }
 .panel { background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:12px;box-shadow:0 4px 20px #4d463308; }
 .source-panel { padding:24px; }
@@ -546,5 +541,5 @@ button:disabled { cursor: not-allowed; }
 .footer span {display:flex;align-items:center;gap:7px;}
 .spin {animation:spin 1s linear infinite;}
 @keyframes spin {to{transform:rotate(360deg)}}
-@media (max-width:850px) { .workbench{grid-template-columns:1fr}.action-panel{position:static}.hero{align-items:flex-start;flex-direction:column;gap:16px}.hero-note{white-space:normal} }
+@media (max-width:850px) { .workbench{grid-template-columns:1fr}.action-panel{position:static} }
 @media (max-width:560px) { .topbar{height:62px}.top-meta{font-size:9px}.main{padding-top:30px}.source-panel{padding:17px}.section-head{gap:10px}.result-row{padding:12px 14px}.results-head{padding:16px;align-items:flex-start;flex-direction:column}.result-actions{width:100%}.result-actions .btn{flex:1}.footer{flex-direction:column}.file-size{display:none} }
