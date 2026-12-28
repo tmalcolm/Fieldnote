@@ -231,6 +231,9 @@ importers:
 
   artifacts/bagpipe-abc-converter:
     dependencies:
+      abcjs:
+        specifier: ^6.7.3
+        version: 6.7.3
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
@@ -1988,6 +1991,9 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       vite: ^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
+
+  abcjs@6.7.3:
+    resolution: {integrity: sha512-yAf6kPrhwJuH4Amy1ZynX01rH74wWXJRULPpn4KpBur5aUr+NzZP9OZCNsN6thfH83NXJS00WB2mrg9hXNesbQ==}
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -4689,6 +4695,8 @@ snapshots:
       vite: 7.3.8(@types/node@25.9.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
+
+  abcjs@6.7.3: {}
 
   accepts@2.0.0:
     dependencies:

@@ -1,0 +1,191 @@
+import type { RefObject } from 'react';
+import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, Minus, Plus, ScanLine, Volume2 } from 'lucide-react';
+import './abc-score-viewer.css';
+
+type AbcScoreViewerProps = {
+  abcText: string;
+  onAbcTextChange: (value: string) => void;
+  scoreContainerRef: RefObject<HTMLDivElement | null>;
+  bpm: number;
+  onBpmChange: (value: number) => void;
+  playbackState: 'stopped' | 'playing' | 'paused';
+  onStart: () => void;
+  onPause: () => void;
+  onStop: () => void;
+  renderError: string | null;
+};
+
+export function AbcScoreViewer({
+  abcText,
+  onAbcTextChange,
+  scoreContainerRef,
+  bpm,
+  onBpmChange,
+  playbackState,
+  onStart,
+  onPause,
+  onStop,
+  renderError,
+}: AbcScoreViewerProps) {
+  const hasScoreText = abcText.trim().length > 0;
+  const boundedBpm = Math.min(280, Math.max(20, bpm));
+
+  return (
+    <section className="abc-viewer" aria-label="ABC score viewer" data-testid="section-abc-score-viewer">
+      <div className="abc-viewer__heading">
+        <div>
+          <div className="abc-viewer__eyebrow"><span className="abc-viewer__eyebrow-dot" /> FIELDNOTE · VIEW</div>
+          <h2 className="abc-viewer__title">A closer look at the tune.</h2>
+          <p className="abc-viewer__description">Read the score, set a comfortable pace, and make small edits as you practice.</p>
+        </div>
+        <div className="abc-viewer__local-tag" data-testid="status-score-local">
+          <ScanLine size={14} strokeWidth={1.8} />
+          <span>On this device</span>
+        </div>
+      </div>
+
+      <div className="abc-viewer__score-card">
+        <div className="abc-viewer__score-toolbar">
+          <div className="abc-viewer__score-label">
+            <span className="abc-viewer__score-icon"><FileMusic size={16} strokeWidth={1.8} /></span>
+            <div>
+              <strong>Printed score</strong>
+              <span>{hasScoreText ? 'ABC notation · rendered locally' : 'Ready for your notation'}</span>
+            </div>
+          </div>
+          <div className={`abc-viewer__playback-status is-${playbackState}`} role="status" data-testid="status-playback">
+            <span className="abc-viewer__status-led" />
+            {playbackState === 'playing' ? 'Playing' : playbackState === 'paused' ? 'Paused' : 'Ready'}
+          </div>
+        </div>
+
+        {renderError && (
+          <div className="abc-viewer__error" role="alert" data-testid="status-score-render-error">
+            <CircleAlert size={16} strokeWidth={1.8} />
+            <span>{renderError}</span>
+          </div>
+        )}
+
+        <div className={`abc-viewer__score-canvas${hasScoreText ? ' has-score' : ' is-empty'}`} data-testid="score-viewport">
+          {!hasScoreText && !renderError && (
+            <div className="abc-viewer__empty" data-testid="empty-score">
+              <div className="abc-viewer__empty-mark"><FileMusic size={23} strokeWidth={1.5} /></div>
+              <strong>Your score will appear here</strong>
+              <p>Add ABC notation below to bring the staff into view.</p>
+              <span className="abc-viewer__empty-rule" />
+            </div>
+          )}
+          <div ref={scoreContainerRef} className="abc-viewer__score-content" data-testid="score-container" />
+        </div>
+
+        <div className="abc-viewer__transport">
+          <div className="abc-viewer__transport-actions" aria-label="Playback controls">
+            <button
+              className="abc-viewer__transport-button abc-viewer__transport-button--stop"
+              type="button"
+              onClick={onStop}
+              aria-label="Stop playback"
+              data-testid="button-playback-stop"
+            >
+              <CircleStop size={17} strokeWidth={1.8} />
+            </button>
+            {playbackState === 'playing' ? (
+              <button
+                className="abc-viewer__transport-button abc-viewer__transport-button--primary"
+                type="button"
+                onClick={onPause}
+                aria-label="Pause playback"
+                data-testid="button-playback-pause"
+              >
+                <CirclePause size={19} strokeWidth={1.8} />
+              </button>
+            ) : (
+              <button
+                className="abc-viewer__transport-button abc-viewer__transport-button--primary"
+                type="button"
+                onClick={onStart}
+                disabled={!hasScoreText}
+                aria-label={playbackState === 'paused' ? 'Resume playback' : 'Start playback'}
+                data-testid="button-playback-start"
+              >
+                <CirclePlay size={19} strokeWidth={1.8} />
+              </button>
+            )}
+            <span className="abc-viewer__transport-caption">
+              {playbackState === 'playing' ? 'Practice in progress' : playbackState === 'paused' ? 'Practice paused' : 'Play through the tune'}
+            </span>
+          </div>
+
+          <div className="abc-viewer__tempo" data-testid="control-tempo">
+            <div className="abc-viewer__tempo-heading">
+              <span><Volume2 size={14} strokeWidth={1.8} /> TEMPO</span>
+              <output htmlFor="abc-tempo" data-testid="text-tempo-value">{boundedBpm}<small> BPM</small></output>
+            </div>
+            <div className="abc-viewer__tempo-control">
+              <button
+                type="button"
+                className="abc-viewer__tempo-step"
+                onClick={() => onBpmChange(Math.max(20, boundedBpm - 1))}
+                disabled={boundedBpm <= 20}
+                aria-label="Decrease tempo by one beat per minute"
+                data-testid="button-tempo-decrease"
+              >
+                <Minus size={13} />
+              </button>
+              <input
+                id="abc-tempo"
+                type="range"
+                min={20}
+                max={280}
+                step={1}
+                value={boundedBpm}
+                onChange={(event) => onBpmChange(Number(event.currentTarget.value))}
+                aria-label="Tempo in beats per minute"
+                data-testid="input-tempo"
+              />
+              <button
+                type="button"
+                className="abc-viewer__tempo-step"
+                onClick={() => onBpmChange(Math.min(280, boundedBpm + 1))}
+                disabled={boundedBpm >= 280}
+                aria-label="Increase tempo by one beat per minute"
+                data-testid="button-tempo-increase"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="abc-viewer__editor panel">
+        <div className="abc-viewer__editor-head">
+          <div>
+            <div className="abc-viewer__editor-title"><span className="abc-viewer__editor-index">ABC</span> Tune notation</div>
+            <p>Edits update the score above as you work.</p>
+          </div>
+          <span className="abc-viewer__editor-hint">PLAIN TEXT</span>
+        </div>
+        <label className="abc-viewer__sr-only" htmlFor="abc-notation">ABC notation</label>
+        <textarea
+          id="abc-notation"
+          className="abc-viewer__textarea"
+          value={abcText}
+          onChange={(event) => onAbcTextChange(event.currentTarget.value)}
+          placeholder={'X:1\nT:My tune\nM:4/4\nL:1/8\nK:A\nA2 d2 e2 f2 |'}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          aria-describedby="abc-editor-help"
+          data-testid="input-abc-notation"
+        />
+        <div className="abc-viewer__editor-foot">
+          <span id="abc-editor-help"><Activity size={13} /> Notation is kept in your browser.</span>
+          <span className="abc-viewer__char-count" data-testid="text-abc-character-count">{abcText.length} characters</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default AbcScoreViewer;

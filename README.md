@@ -35,6 +35,7 @@ required.
 - Convert `.bmw` and `.bww` files, including whole directory trees.
 - Download separate ABC files or combine tunes into one ABC collection.
 - Consolidate duplicate tunes before downloading.
+- View and edit ABC notation with a live score, metronome, and moving beat marker.
 
 ## Build packages from source
 

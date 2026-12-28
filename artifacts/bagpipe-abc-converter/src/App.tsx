@@ -1,6 +1,8 @@
-import { type ChangeEvent, type DragEvent, type ReactNode, useMemo, useRef, useState } from 'react';
+import type * as AbcJs from 'abcjs';
+import { type ChangeEvent, type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { AbcScoreViewer } from '@/components/AbcScoreViewer';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -16,6 +18,7 @@ import {
 const queryClient = new QueryClient();
 
 function Home() {
+  const [mode, setMode] = useState<'view' | 'convert'>('convert');
   const [sources, setSources] = useState<SourceFile[]>([]);
   const [tunes, setTunes] = useState<ConvertedTune[]>([]);
   const [busy, setBusy] = useState(false);
@@ -24,10 +27,199 @@ function Home() {
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<{ text: string; kind: 'info' | 'warning'; retry?: boolean } | null>(null);
   const [selectedTune, setSelectedTune] = useState<string | null>(null);
+  const [abcText, setAbcText] = useState('');
+  const [bpm, setBpm] = useState(120);
+  const [playbackState, setPlaybackState] = useState<'stopped' | 'playing' | 'paused'>('stopped');
+  const [renderError, setRenderError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const directoryInput = useRef<HTMLInputElement>(null);
+  const scoreContainerRef = useRef<HTMLDivElement>(null);
+  const abcjsModuleRef = useRef<typeof import('abcjs') | null>(null);
+  const visualObjectRef = useRef<AbcJs.TuneObject | null>(null);
+  const timingCallbacksRef = useRef<AbcJs.TimingCallbacks | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const playbackStateRef = useRef<'stopped' | 'playing' | 'paused'>('stopped');
+  const activeBpmRef = useRef(bpm);
   const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
   const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
+
+  const updatePlaybackState = (nextState: 'stopped' | 'playing' | 'paused') => {
+    playbackStateRef.current = nextState;
+    setPlaybackState(nextState);
+  };
+  const clearBeatMarker = () => {
+    const container = scoreContainerRef.current;
+    if (!container) return;
+    container.dataset.beatActive = 'false';
+    container.style.removeProperty('--beat-left');
+    container.style.removeProperty('--beat-top');
+    container.style.removeProperty('--beat-height');
+  };
+  const showBeatMarker = (position: AbcJs.TimingCallbacksPosition) => {
+    const container = scoreContainerRef.current;
+    const svg = container?.querySelector('svg');
+    if (!container || !svg) return;
+    const svgRect = svg.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const viewBox = svg.viewBox.baseVal;
+    const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
+    const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
+    const markerLeft = svgRect.left - containerRect.left + position.left * scaleX;
+    const markerTop = svgRect.top - containerRect.top + (position.top + position.height) * scaleY + 4;
+    container.style.setProperty('--beat-left', `${markerLeft}px`);
+    container.style.setProperty('--beat-top', `${markerTop}px`);
+    container.style.setProperty('--beat-height', `${Math.max(14, position.height * scaleY)}px`);
+    container.dataset.beatActive = 'true';
+    const markerPageTop = containerRect.top + markerTop;
+    const safeTop = window.innerHeight * 0.18;
+    const safeBottom = window.innerHeight * 0.82;
+    if (markerPageTop < safeTop || markerPageTop > safeBottom) {
+      window.scrollBy({
+        top: markerPageTop - window.innerHeight / 2,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+    }
+  };
+  const playMetronomeTick = () => {
+    const context = audioContextRef.current;
+    if (!context || context.state !== 'running') return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const startAt = context.currentTime;
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(1050, startAt);
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.16, startAt + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.035);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(startAt);
+    oscillator.stop(startAt + 0.04);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+    };
+  };
+  const createTimingCallbacks = (visualObject: AbcJs.TuneObject, tempo: number) => {
+    const abcjs = abcjsModuleRef.current;
+    if (!abcjs) throw new Error('The score renderer is still loading.');
+    return new abcjs.TimingCallbacks(visualObject, {
+      qpm: tempo,
+      beatCallback: (beatNumber, totalBeats, _totalTime, position) => {
+        if (beatNumber >= totalBeats) {
+          updatePlaybackState('stopped');
+          clearBeatMarker();
+          return;
+        }
+        showBeatMarker(position);
+        playMetronomeTick();
+      },
+    });
+  };
+
+  useEffect(() => {
+    const container = scoreContainerRef.current;
+    if (mode !== 'view') {
+      timingCallbacksRef.current?.stop();
+      timingCallbacksRef.current = null;
+      visualObjectRef.current = null;
+      updatePlaybackState('stopped');
+      clearBeatMarker();
+      return;
+    }
+    if (!container) return;
+    timingCallbacksRef.current?.stop();
+    timingCallbacksRef.current = null;
+    updatePlaybackState('stopped');
+    clearBeatMarker();
+    visualObjectRef.current = null;
+    container.replaceChildren();
+    container.classList.remove('has-score');
+    if (!abcText.trim()) {
+      setRenderError(null);
+      return;
+    }
+    let cancelled = false;
+    const renderScore = async () => {
+      try {
+        const abcjs = abcjsModuleRef.current ?? await import('abcjs');
+        if (cancelled) return;
+        abcjsModuleRef.current = abcjs;
+        const tunes = abcjs.renderAbc(container, abcText, {
+          add_classes: true,
+          responsive: 'resize',
+          staffwidth: 900,
+        });
+        const visualObject = tunes[0];
+        if (!visualObject) throw new Error('No score was found in this ABC notation.');
+        visualObjectRef.current = visualObject;
+        container.classList.add('has-score');
+        setRenderError(null);
+      } catch (error) {
+        container.replaceChildren();
+        setRenderError(error instanceof Error ? error.message : 'The ABC notation could not be rendered.');
+      }
+    };
+    void renderScore();
+    return () => {
+      cancelled = true;
+      timingCallbacksRef.current?.stop();
+      timingCallbacksRef.current = null;
+    };
+  }, [abcText, mode]);
+
+  useEffect(() => {
+    const currentTiming = timingCallbacksRef.current;
+    if (activeBpmRef.current === bpm) return;
+    const previousBpm = activeBpmRef.current;
+    activeBpmRef.current = bpm;
+    if (!currentTiming || playbackStateRef.current === 'stopped' || !visualObjectRef.current) return;
+    const shouldResume = playbackStateRef.current === 'playing';
+    const currentBeat = currentTiming.currentMillisecond() * previousBpm / 60000;
+    currentTiming.pause();
+    const replacement = createTimingCallbacks(visualObjectRef.current, bpm);
+    replacement.setProgress(currentBeat, 'beats');
+    timingCallbacksRef.current = replacement;
+    if (shouldResume) replacement.start();
+  }, [bpm]);
+
+  useEffect(() => () => {
+    timingCallbacksRef.current?.stop();
+    void audioContextRef.current?.close();
+  }, []);
+
+  const startPlayback = async () => {
+    if (!visualObjectRef.current) return;
+    try {
+      let audioContext = audioContextRef.current;
+      if (!audioContext) {
+        audioContext = new AudioContext();
+        audioContextRef.current = audioContext;
+      }
+      if (audioContext.state !== 'running') await audioContext.resume();
+      if (playbackStateRef.current === 'paused' && timingCallbacksRef.current) {
+        updatePlaybackState('playing');
+        timingCallbacksRef.current.start();
+        return;
+      }
+      activeBpmRef.current = bpm;
+      timingCallbacksRef.current = createTimingCallbacks(visualObjectRef.current, bpm);
+      updatePlaybackState('playing');
+      timingCallbacksRef.current.start();
+    } catch {
+      setRenderError('Audio playback could not start. Check your browser audio settings and try again.');
+    }
+  };
+  const pausePlayback = () => {
+    timingCallbacksRef.current?.pause();
+    updatePlaybackState('paused');
+  };
+  const stopPlayback = () => {
+    timingCallbacksRef.current?.stop();
+    timingCallbacksRef.current = null;
+    updatePlaybackState('stopped');
+    clearBeatMarker();
+  };
 
   const addFiles = (incoming: FileList | File[]) => {
     const supported = Array.from(incoming).filter((file) => /\.(bmw|bww)$/i.test(file.name));
@@ -117,6 +309,12 @@ function Home() {
         <div className="top-meta" data-testid="status-local-processing"><span className="led" /> Runs entirely in your browser <LockKeyhole size={13} /></div>
       </header>
       <main className="main">
+        <div className="mode-switch" role="group" aria-label="Choose a tool">
+          <button className={`mode-button${mode === 'view' ? ' active' : ''}`} type="button" aria-pressed={mode === 'view'} onClick={() => setMode('view')} data-testid="button-mode-view">View</button>
+          <button className={`mode-button${mode === 'convert' ? ' active' : ''}`} type="button" aria-pressed={mode === 'convert'} onClick={() => setMode('convert')} data-testid="button-mode-convert">Convert</button>
+        </div>
+        {mode === 'convert' ? (
+          <>
         <div className="workbench">
           <section className="panel source-panel" aria-label="Source files">
             <div className="section-head">
@@ -184,6 +382,21 @@ function Home() {
             </div>
           ))}
         </section>}
+          </>
+        ) : (
+          <AbcScoreViewer
+            abcText={abcText}
+            onAbcTextChange={setAbcText}
+            scoreContainerRef={scoreContainerRef}
+            bpm={bpm}
+            onBpmChange={setBpm}
+            playbackState={playbackState}
+            onStart={startPlayback}
+            onPause={pausePlayback}
+            onStop={stopPlayback}
+            renderError={renderError}
+          />
+        )}
         <div className="footer"><span><CircleHelp size={13} /> BMW / BWW in · ABC out</span><span><ShieldCheck size={13} /> Scores stay local · engine loads on first use · No .pio</span><a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Converter license &amp; notices</a></div>
       </main>
     </div>

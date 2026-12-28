@@ -16,3 +16,10 @@ The data is used with attribution and adapted to ABC pitch notation.
 
 The converter runs in the user's browser through Pyodide. Score files are
 processed locally and are not sent to this application or the Pyodide CDN.
+
+ABC score rendering
+
+Score notation is rendered with abcjs by Paul Rosen and Gregory Dyke:
+https://github.com/paulrosen/abcjs
+abcjs is distributed under the MIT License. The license text is included in
+the offline package under licenses/abcjs-MIT.txt.

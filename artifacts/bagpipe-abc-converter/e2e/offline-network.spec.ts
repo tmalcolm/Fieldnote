@@ -6,6 +6,16 @@ const fixtures = [
   fileURLToPath(new URL('./fixtures/gold-piobaireachd.bww', import.meta.url)),
 ];
 
+const practiceScore = [
+  'X:1',
+  'T:Offline practice',
+  'M:4/4',
+  'L:1/4',
+  'Q:1/4=120',
+  'K:C',
+  'CDEF|GABc|',
+].join('\n');
+
 function isLoopback(hostname: string): boolean {
   return (
     hostname === 'localhost' ||
@@ -61,6 +71,18 @@ test('generated offline site converts BMW and BWW without external requests', as
       await expect(preview).toContainText('K:');
       await expect(preview).not.toBeEmpty();
     }
+
+    await page.getByTestId('button-mode-view').click();
+    await page.getByTestId('input-abc-notation').fill(practiceScore);
+    await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+    await page.getByTestId('button-playback-start').click();
+    await expect(page.getByTestId('score-container')).toHaveAttribute(
+      'data-beat-active',
+      'true',
+      { timeout: 3_000 },
+    );
+    await page.getByTestId('button-mode-convert').click();
+    await expect(results).toBeVisible();
   } finally {
     expect(
       externalRequests,

@@ -83,6 +83,10 @@ await copyFile(
   path.join(packageDir, 'licenses', 'Emscripten-MIT.txt'),
 );
 await copyFile(
+  path.join(offlineSourceDir, 'third-party', 'abcjs-MIT.txt'),
+  path.join(packageDir, 'licenses', 'abcjs-MIT.txt'),
+);
+await copyFile(
   path.join(offlineSourceDir, 'third-party', 'README.txt'),
   path.join(packageDir, 'licenses', 'README.txt'),
 );
