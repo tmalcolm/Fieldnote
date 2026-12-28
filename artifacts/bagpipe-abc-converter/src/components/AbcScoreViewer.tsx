@@ -91,28 +91,6 @@ export function AbcScoreViewer({
             </div>
           </div>
           <div className="abc-viewer__score-tools">
-            <div className="abc-viewer__print-actions" aria-label="Print options">
-              <button
-                className="btn abc-viewer__print-button"
-                type="button"
-                onClick={() => printViewerContent('score')}
-                disabled={!hasScoreText || Boolean(renderError)}
-                data-testid="button-print-score"
-              >
-                <Printer size={14} />
-                Print Score
-              </button>
-              <button
-                className="btn abc-viewer__print-button"
-                type="button"
-                onClick={() => printViewerContent('abc')}
-                disabled={!hasScoreText}
-                data-testid="button-print-abc"
-              >
-                <Printer size={14} />
-                Print ABC
-              </button>
-            </div>
             <div className="abc-viewer__zoom-control" aria-label="Score zoom controls">
               <button
                 className="abc-viewer__zoom-button"
@@ -269,7 +247,28 @@ export function AbcScoreViewer({
               <FileUp size={14} />
               Open
             </button>
-            <span className="abc-viewer__editor-hint">PLAIN TEXT</span>
+            <div className="abc-viewer__print-actions" aria-label="Print options">
+              <button
+                className="btn abc-viewer__print-button"
+                type="button"
+                onClick={() => printViewerContent('score')}
+                disabled={!hasScoreText || Boolean(renderError)}
+                data-testid="button-print-score"
+              >
+                <Printer size={14} />
+                Print Score
+              </button>
+              <button
+                className="btn abc-viewer__print-button"
+                type="button"
+                onClick={() => printViewerContent('abc')}
+                disabled={!hasScoreText}
+                data-testid="button-print-abc"
+              >
+                <Printer size={14} />
+                Print ABC
+              </button>
+            </div>
             <input
               ref={abcFileInputRef}
               type="file"

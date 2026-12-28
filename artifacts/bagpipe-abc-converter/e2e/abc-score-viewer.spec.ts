@@ -159,6 +159,10 @@ test('viewer print buttons target the score and ABC text separately', async ({ p
   await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
 
   await expect(page.getByTestId('button-open-abc-file')).toHaveText('Open');
+  await expect(page.locator('.abc-viewer__editor-tools').getByTestId('button-print-score')).toBeVisible();
+  await expect(page.locator('.abc-viewer__editor-tools').getByTestId('button-print-abc')).toBeVisible();
+  await expect(page.locator('.abc-viewer__score-toolbar [aria-label="Print options"]')).toHaveCount(0);
+  await expect(page.getByText('PLAIN TEXT')).toHaveCount(0);
   await expect(page.locator('[aria-label="Playback controls"] > button').nth(0)).toHaveAttribute(
     'data-testid',
     'button-playback-start',
@@ -166,6 +170,22 @@ test('viewer print buttons target the score and ABC text separately', async ({ p
   await expect(page.locator('[aria-label="Playback controls"] > button').nth(1))
     .toHaveAttribute('data-testid', 'button-playback-stop');
   await expect(page.getByTestId('score-viewport')).toHaveCSS('background-image', 'none');
+  await page.setViewportSize({ width: 402, height: 874 });
+  const editorToolPositions = await page.evaluate(() => {
+    const bounds = (testId: string) => {
+      const rect = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top };
+    };
+    return {
+      open: bounds('button-open-abc-file'),
+      score: bounds('button-print-score'),
+      abc: bounds('button-print-abc'),
+    };
+  });
+  expect(editorToolPositions.score.left).toBeGreaterThanOrEqual(editorToolPositions.open.right - 1);
+  expect(editorToolPositions.abc.left).toBeGreaterThanOrEqual(editorToolPositions.score.right - 1);
+  expect(Math.abs(editorToolPositions.abc.top - editorToolPositions.open.top)).toBeLessThan(8);
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.getByTestId('button-print-score').click();
   await expect.poll(() => page.evaluate(() => window.__fieldnotePrintSnapshot?.svgCount)).toBe(1);
