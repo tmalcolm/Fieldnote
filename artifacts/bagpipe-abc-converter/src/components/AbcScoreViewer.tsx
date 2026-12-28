@@ -5,6 +5,7 @@ import './abc-score-viewer.css';
 type AbcScoreViewerProps = {
   abcText: string;
   onAbcTextChange: (value: string) => void;
+  onAbcFileLoad: (value: string) => void;
   scoreContainerRef: RefObject<HTMLDivElement | null>;
   bpm: number;
   onBpmChange: (value: number) => void;
@@ -18,6 +19,7 @@ type AbcScoreViewerProps = {
 export function AbcScoreViewer({
   abcText,
   onAbcTextChange,
+  onAbcFileLoad,
   scoreContainerRef,
   bpm,
   onBpmChange,
@@ -42,7 +44,7 @@ export function AbcScoreViewer({
       return;
     }
     try {
-      onAbcTextChange(await file.text());
+      onAbcFileLoad(await file.text());
       setFileError(null);
     } catch {
       setFileError('This ABC file could not be opened. Try another file.');

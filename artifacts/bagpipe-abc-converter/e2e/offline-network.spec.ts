@@ -11,7 +11,7 @@ const practiceScore = [
   'T:Offline practice',
   'M:4/4',
   'L:1/4',
-  'Q:1/4=120',
+  'Q:1/2=64',
   'K:C',
   'CDEF|GABc|',
 ].join('\n');
@@ -85,6 +85,7 @@ test('generated offline site converts BMW and BWW without external requests', as
     });
     await expect(page.getByTestId('input-abc-notation')).toHaveValue(practiceScore);
     await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+    await expect(page.getByTestId('text-tempo-value')).toContainText('64');
     await page.getByTestId('button-playback-start').click();
     await expect(page.getByTestId('score-container')).toHaveAttribute(
       'data-beat-active',

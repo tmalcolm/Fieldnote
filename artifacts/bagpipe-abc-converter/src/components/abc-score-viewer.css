@@ -166,14 +166,14 @@
   z-index: 2;
   left: var(--beat-left, -1000px);
   top: var(--beat-top, -1000px);
-  width: 2px;
-  height: var(--beat-height, 20px);
-  border-radius: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   background: #c56742;
-  box-shadow: 0 0 0 3px #c5674218;
+  box-shadow: 0 0 0 3px #c5674226;
   opacity: 0;
-  transform: translateX(-50%);
-  transition: left .07s linear, top .07s linear, height .07s linear, opacity .1s ease;
+  transform: translate(-50%, -50%);
+  transition: left .07s linear, top .07s linear, opacity .1s ease;
   pointer-events: none;
 }
 

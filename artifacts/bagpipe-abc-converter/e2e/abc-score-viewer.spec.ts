@@ -129,6 +129,83 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
   expect(pageWidths.content).toBeLessThanOrEqual(pageWidths.viewport);
 });
 
+test('score tempo sets the BPM and beat dots stay on principal notes', async ({ page }) => {
+  await page.goto('/');
+  const score = [
+    'X:1',
+    'T:Tempo and grace notes',
+    'M:4/4',
+    'L:1/8',
+    'Q:1/4=280',
+    'K:C',
+    '{g}C2 D E2 F2|',
+  ].join('\n');
+  await page.getByTestId('input-abc-notation').fill(score);
+  await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+  await expect(page.getByTestId('text-tempo-value')).toContainText('280');
+
+  const container = page.getByTestId('score-container');
+  await page.getByTestId('button-playback-start').click();
+  await expect(container).toHaveAttribute('data-beat-active', 'true');
+
+  const readAlignment = (noteIndex: number) => container.evaluate((element, index) => {
+    const note = Array.from(element.querySelectorAll('svg [data-name="note"]'))[index];
+    if (!note) throw new Error(`No rendered note at index ${index}`);
+    const noteheads = Array.from(note.querySelectorAll('.abcjs-notehead'))
+      .map((head) => head.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0);
+    const rightmost = noteheads.reduce<DOMRect | null>(
+      (current, rect) => !current || rect.left + rect.width / 2 > current.left + current.width / 2 ? rect : current,
+      null,
+    );
+    if (!rightmost) throw new Error(`No notehead found at index ${index}`);
+    return {
+      beatDotX: Number.parseFloat(element.style.getPropertyValue('--beat-left')),
+      noteheadX: rightmost.left + rightmost.width / 2 - element.getBoundingClientRect().left,
+      noteheadCount: noteheads.length,
+    };
+  }, noteIndex);
+
+  const firstNote = await readAlignment(0);
+  expect(firstNote.noteheadCount).toBeGreaterThan(1);
+  expect(firstNote.beatDotX).toBeCloseTo(firstNote.noteheadX, 0);
+
+  const thirdNote = await readAlignment(2);
+  await expect.poll(async () => (await readAlignment(2)).beatDotX, { timeout: 3_000 })
+    .toBeCloseTo(thirdNote.noteheadX, 0);
+});
+
+test('a non-quarter-note ABC tempo keeps its written BPM and beat spacing', async ({ page }) => {
+  await page.addInitScript(() => {
+    const originalCreateOscillator = AudioContext.prototype.createOscillator;
+    window.__fieldnoteTickCount = 0;
+    AudioContext.prototype.createOscillator = function createOscillator() {
+      window.__fieldnoteTickCount += 1;
+      return originalCreateOscillator.call(this);
+    };
+  });
+  await page.goto('/');
+  const score = [
+    'X:1',
+    'T:Half-note tempo',
+    'M:4/4',
+    'L:1/8',
+    'Q:1/2=64',
+    'K:C',
+    'C8|C8|C8|',
+  ].join('\n');
+  await page.getByTestId('input-abc-notation').fill(score);
+  await expect(page.getByTestId('text-tempo-value')).toContainText('64');
+  await page.getByTestId('button-playback-start').click();
+  await expect(page.getByTestId('status-playback')).toHaveText('Playing');
+  await expect.poll(() => page.evaluate(() => window.__fieldnoteTickCount)).toBe(1);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__fieldnoteTickCount)).toBe(1);
+  await expect
+    .poll(() => page.evaluate(() => window.__fieldnoteTickCount), { timeout: 1_000 })
+    .toBeGreaterThan(1);
+});
+
 test('long scores auto-scroll smoothly to keep the beat marker visible', async ({ page }) => {
   await page.goto('/');
   const longScore = [

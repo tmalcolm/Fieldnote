@@ -17,6 +17,42 @@ import {
 
 const queryClient = new QueryClient();
 
+const DEFAULT_BPM = 120;
+
+function getDisplayedScoreBpm(visualObject: AbcJs.TuneObject) {
+  const bpm = visualObject.metaText.tempo?.bpm;
+  return bpm
+    ? Math.min(280, Math.max(20, Math.round(bpm)))
+    : DEFAULT_BPM;
+}
+
+function getScoreTempoSignature(visualObject: AbcJs.TuneObject) {
+  const tempo = visualObject.metaText.tempo;
+  return tempo?.bpm
+    ? `${tempo.bpm}:${tempo.duration?.join(',') ?? ''}`
+    : 'default';
+}
+
+function getScoreBeatLengthInQuarterNotes(visualObject: AbcJs.TuneObject) {
+  const tempo = visualObject.metaText.tempo;
+  const beatLength = visualObject.getBeatLength();
+  const tempoUnit = tempo?.duration?.[0] ?? beatLength;
+  return tempoUnit / beatLength;
+}
+
+function getQuarterNoteBpm(visualObject: AbcJs.TuneObject, displayedBpm: number) {
+  return displayedBpm * getScoreBeatLengthInQuarterNotes(visualObject);
+}
+
+function getBeatSubdivisions(scoreBeatLength: number) {
+  for (let subdivisions = 1; subdivisions <= 32; subdivisions += 1) {
+    if (Math.abs(scoreBeatLength * subdivisions - Math.round(scoreBeatLength * subdivisions)) < 0.0001) {
+      return subdivisions;
+    }
+  }
+  return 32;
+}
+
 function Home() {
   const [mode, setMode] = useState<'view' | 'convert'>('view');
   const [sources, setSources] = useState<SourceFile[]>([]);
@@ -28,7 +64,7 @@ function Home() {
   const [notice, setNotice] = useState<{ text: string; kind: 'info' | 'warning'; retry?: boolean } | null>(null);
   const [selectedTune, setSelectedTune] = useState<string | null>(null);
   const [abcText, setAbcText] = useState('');
-  const [bpm, setBpm] = useState(120);
+  const [bpm, setBpm] = useState(DEFAULT_BPM);
   const [playbackState, setPlaybackState] = useState<'stopped' | 'playing' | 'paused'>('stopped');
   const [renderError, setRenderError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -39,7 +75,8 @@ function Home() {
   const timingCallbacksRef = useRef<AbcJs.TimingCallbacks | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const playbackStateRef = useRef<'stopped' | 'playing' | 'paused'>('stopped');
-  const activeBpmRef = useRef(bpm);
+  const activeQuarterBpmRef = useRef(bpm);
+  const scoreTempoSignatureRef = useRef<string | null>(null);
   const scoreScrollTimeoutRef = useRef<number | null>(null);
   const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
   const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
@@ -54,23 +91,40 @@ function Home() {
     container.dataset.beatActive = 'false';
     container.style.removeProperty('--beat-left');
     container.style.removeProperty('--beat-top');
-    container.style.removeProperty('--beat-height');
   };
-  const showBeatMarker = (position: AbcJs.TimingCallbacksPosition) => {
+  const showBeatMarker = (
+    position: AbcJs.TimingCallbacksPosition,
+    beatEvent?: AbcJs.NoteTimingEvent,
+  ) => {
     const container = scoreContainerRef.current;
     const svg = container?.querySelector('svg');
     if (!container || !svg) return;
-    const svgRect = svg.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
-    const viewBox = svg.viewBox.baseVal;
-    const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
-    const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
-    const markerLeft = svgRect.left - containerRect.left + position.left * scaleX;
-    const markerTop = svgRect.top - containerRect.top + (position.top + position.height) * scaleY + 4;
+    const noteheads = beatEvent?.elements?.flatMap((group) =>
+      group.flatMap((element) => Array.from(element.querySelectorAll('.abcjs-notehead'))),
+    ) ?? [];
+    const noteheadRects = noteheads
+      .map((notehead) => notehead.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0);
+    const principalNotehead = noteheadRects.reduce<DOMRect | null>(
+      (rightmost, rect) => !rightmost || rect.left + rect.width / 2 > rightmost.left + rightmost.width / 2 ? rect : rightmost,
+      null,
+    );
+    let markerLeft: number;
+    let markerTop: number;
+    if (principalNotehead) {
+      markerLeft = principalNotehead.left - containerRect.left + principalNotehead.width / 2;
+      markerTop = principalNotehead.bottom - containerRect.top + 6;
+    } else {
+      const svgRect = svg.getBoundingClientRect();
+      const viewBox = svg.viewBox.baseVal;
+      const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
+      const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
+      markerLeft = svgRect.left - containerRect.left + position.left * scaleX;
+      markerTop = svgRect.top - containerRect.top + (position.top + position.height) * scaleY + 4;
+    }
     container.style.setProperty('--beat-left', `${markerLeft}px`);
     container.style.setProperty('--beat-top', `${markerTop}px`);
-    const markerHeight = Math.max(14, position.height * scaleY);
-    container.style.setProperty('--beat-height', `${markerHeight}px`);
     container.dataset.beatActive = 'true';
     const viewport = container.closest<HTMLElement>('.abc-viewer__score-canvas');
     if (!viewport || scoreScrollTimeoutRef.current !== null) return;
@@ -80,17 +134,19 @@ function Home() {
     const markerScreenLeft = containerRect.left + markerLeft;
     const markerScreenTop = containerRect.top + markerTop;
     const edgePadding = 28;
+    const markerDiameter = 9;
+    const markerRadius = markerDiameter / 2;
     let nextScrollLeft = viewport.scrollLeft;
     let nextScrollTop = viewport.scrollTop;
-    if (markerScreenLeft < viewportLeft + edgePadding) {
-      nextScrollLeft += markerScreenLeft - (viewportLeft + edgePadding);
-    } else if (markerScreenLeft + 2 > viewportLeft + viewport.clientWidth - edgePadding) {
-      nextScrollLeft += markerScreenLeft + 2 - (viewportLeft + viewport.clientWidth - edgePadding);
+    if (markerScreenLeft - markerRadius < viewportLeft + edgePadding) {
+      nextScrollLeft += markerScreenLeft - markerRadius - (viewportLeft + edgePadding);
+    } else if (markerScreenLeft + markerRadius > viewportLeft + viewport.clientWidth - edgePadding) {
+      nextScrollLeft += markerScreenLeft + markerRadius - (viewportLeft + viewport.clientWidth - edgePadding);
     }
-    if (markerScreenTop < viewportTop + edgePadding) {
-      nextScrollTop += markerScreenTop - (viewportTop + edgePadding);
-    } else if (markerScreenTop + markerHeight > viewportTop + viewport.clientHeight - edgePadding) {
-      nextScrollTop += markerScreenTop + markerHeight - (viewportTop + viewport.clientHeight - edgePadding);
+    if (markerScreenTop - markerRadius < viewportTop + edgePadding) {
+      nextScrollTop += markerScreenTop - markerRadius - (viewportTop + edgePadding);
+    } else if (markerScreenTop + markerRadius > viewportTop + viewport.clientHeight - edgePadding) {
+      nextScrollTop += markerScreenTop + markerRadius - (viewportTop + viewport.clientHeight - edgePadding);
     }
     nextScrollLeft = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, nextScrollLeft));
     nextScrollTop = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, nextScrollTop));
@@ -123,15 +179,20 @@ function Home() {
   const createTimingCallbacks = (visualObject: AbcJs.TuneObject, tempo: number) => {
     const abcjs = abcjsModuleRef.current;
     if (!abcjs) throw new Error('The score renderer is still loading.');
+    const scoreBeatLength = getScoreBeatLengthInQuarterNotes(visualObject);
+    const beatSubdivisions = getBeatSubdivisions(scoreBeatLength);
     return new abcjs.TimingCallbacks(visualObject, {
       qpm: tempo,
-      beatCallback: (beatNumber, totalBeats, _totalTime, position) => {
+      beatSubdivisions,
+      beatCallback: (beatNumber, totalBeats, _totalTime, position, debugInfo) => {
         if (beatNumber >= totalBeats) {
           updatePlaybackState('stopped');
           clearBeatMarker();
           return;
         }
-        showBeatMarker(position);
+        const scoreBeat = beatNumber / scoreBeatLength;
+        if (Math.abs(scoreBeat - Math.round(scoreBeat)) > 0.0001) return;
+        showBeatMarker(position, debugInfo.ev);
         playMetronomeTick();
       },
     });
@@ -178,6 +239,11 @@ function Home() {
         const visualObject = tunes[0];
         if (!visualObject) throw new Error('No score was found in this ABC notation.');
         visualObjectRef.current = visualObject;
+        const tempoSignature = getScoreTempoSignature(visualObject);
+        if (scoreTempoSignatureRef.current !== tempoSignature) {
+          scoreTempoSignatureRef.current = tempoSignature;
+          setBpm(getDisplayedScoreBpm(visualObject));
+        }
         container.classList.add('has-score');
         setRenderError(null);
       } catch (error) {
@@ -195,14 +261,16 @@ function Home() {
 
   useEffect(() => {
     const currentTiming = timingCallbacksRef.current;
-    if (activeBpmRef.current === bpm) return;
-    const previousBpm = activeBpmRef.current;
-    activeBpmRef.current = bpm;
-    if (!currentTiming || playbackStateRef.current === 'stopped' || !visualObjectRef.current) return;
+    const visualObject = visualObjectRef.current;
+    const nextQuarterBpm = visualObject ? getQuarterNoteBpm(visualObject, bpm) : bpm;
+    if (activeQuarterBpmRef.current === nextQuarterBpm) return;
+    const previousQuarterBpm = activeQuarterBpmRef.current;
+    activeQuarterBpmRef.current = nextQuarterBpm;
+    if (!currentTiming || playbackStateRef.current === 'stopped' || !visualObject) return;
     const shouldResume = playbackStateRef.current === 'playing';
-    const currentBeat = currentTiming.currentMillisecond() * previousBpm / 60000;
+    const currentBeat = currentTiming.currentMillisecond() * previousQuarterBpm / 60000;
     currentTiming.pause();
-    const replacement = createTimingCallbacks(visualObjectRef.current, bpm);
+    const replacement = createTimingCallbacks(visualObject, nextQuarterBpm);
     replacement.setProgress(currentBeat, 'beats');
     timingCallbacksRef.current = replacement;
     if (shouldResume) replacement.start();
@@ -230,8 +298,9 @@ function Home() {
         timingCallbacksRef.current.start();
         return;
       }
-      activeBpmRef.current = bpm;
-      timingCallbacksRef.current = createTimingCallbacks(visualObjectRef.current, bpm);
+      const quarterBpm = getQuarterNoteBpm(visualObjectRef.current, bpm);
+      activeQuarterBpmRef.current = quarterBpm;
+      timingCallbacksRef.current = createTimingCallbacks(visualObjectRef.current, quarterBpm);
       updatePlaybackState('playing');
       timingCallbacksRef.current.start();
     } catch {
@@ -329,6 +398,11 @@ function Home() {
     }
   };
   const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const openAbcFile = (text: string) => {
+    scoreTempoSignatureRef.current = null;
+    setBpm(visualObjectRef.current ? getDisplayedScoreBpm(visualObjectRef.current) : DEFAULT_BPM);
+    setAbcText(text);
+  };
 
   return (
     <div className="app-shell">
@@ -415,6 +489,7 @@ function Home() {
           <AbcScoreViewer
             abcText={abcText}
             onAbcTextChange={setAbcText}
+            onAbcFileLoad={openAbcFile}
             scoreContainerRef={scoreContainerRef}
             bpm={bpm}
             onBpmChange={setBpm}
