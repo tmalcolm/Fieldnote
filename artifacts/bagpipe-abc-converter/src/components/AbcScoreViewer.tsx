@@ -1,5 +1,5 @@
 import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
-import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, Volume2 } from 'lucide-react';
+import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, Printer, Volume2 } from 'lucide-react';
 import * as ScrollArea from '@radix-ui/react-scroll-area';
 import './abc-score-viewer.css';
 
@@ -35,6 +35,31 @@ export function AbcScoreViewer({
   const [scoreZoom, setScoreZoom] = useState(100);
   const abcFileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const printViewerContent = (target: 'score' | 'abc') => {
+    const printHost = document.createElement('main');
+    printHost.className = 'fieldnote-print-content';
+    if (target === 'score') {
+      const svg = scoreContainerRef.current?.querySelector('svg');
+      if (!svg) return;
+      printHost.classList.add('fieldnote-print-content--score');
+      printHost.append(svg.cloneNode(true));
+    } else {
+      const notation = document.createElement('pre');
+      notation.textContent = abcText;
+      printHost.classList.add('fieldnote-print-content--abc');
+      printHost.append(notation);
+    }
+
+    const cleanup = () => {
+      printHost.remove();
+      document.body.classList.remove('fieldnote-printing');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    document.body.append(printHost);
+    document.body.classList.add('fieldnote-printing');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    window.print();
+  };
   const openSelectedAbcFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const file = input.files?.[0];
@@ -66,6 +91,28 @@ export function AbcScoreViewer({
             </div>
           </div>
           <div className="abc-viewer__score-tools">
+            <div className="abc-viewer__print-actions" aria-label="Print options">
+              <button
+                className="btn abc-viewer__print-button"
+                type="button"
+                onClick={() => printViewerContent('score')}
+                disabled={!hasScoreText || Boolean(renderError)}
+                data-testid="button-print-score"
+              >
+                <Printer size={14} />
+                Print Score
+              </button>
+              <button
+                className="btn abc-viewer__print-button"
+                type="button"
+                onClick={() => printViewerContent('abc')}
+                disabled={!hasScoreText}
+                data-testid="button-print-abc"
+              >
+                <Printer size={14} />
+                Print ABC
+              </button>
+            </div>
             <div className="abc-viewer__zoom-control" aria-label="Score zoom controls">
               <button
                 className="abc-viewer__zoom-button"
@@ -128,15 +175,6 @@ export function AbcScoreViewer({
 
         <div className="abc-viewer__transport">
           <div className="abc-viewer__transport-actions" aria-label="Playback controls">
-            <button
-              className="abc-viewer__transport-button abc-viewer__transport-button--stop"
-              type="button"
-              onClick={onStop}
-              aria-label="Stop playback"
-              data-testid="button-playback-stop"
-            >
-              <CircleStop size={17} strokeWidth={1.8} />
-            </button>
             {playbackState === 'playing' ? (
               <button
                 className="abc-viewer__transport-button abc-viewer__transport-button--primary"
@@ -159,6 +197,15 @@ export function AbcScoreViewer({
                 <CirclePlay size={19} strokeWidth={1.8} />
               </button>
             )}
+            <button
+              className="abc-viewer__transport-button abc-viewer__transport-button--stop"
+              type="button"
+              onClick={onStop}
+              aria-label="Stop playback"
+              data-testid="button-playback-stop"
+            >
+              <CircleStop size={17} strokeWidth={1.8} />
+            </button>
             <span className="abc-viewer__transport-caption">
               {playbackState === 'playing' ? 'Practice in progress' : playbackState === 'paused' ? 'Practice paused' : 'Play through the tune'}
             </span>
@@ -220,7 +267,7 @@ export function AbcScoreViewer({
               data-testid="button-open-abc-file"
             >
               <FileUp size={14} />
-              Open ABC file
+              Open
             </button>
             <span className="abc-viewer__editor-hint">PLAIN TEXT</span>
             <input

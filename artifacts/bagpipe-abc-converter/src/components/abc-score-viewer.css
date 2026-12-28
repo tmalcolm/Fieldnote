@@ -8,6 +8,8 @@
   width: 100%;
 }
 
+.fieldnote-print-content { display: none; }
+
 .abc-viewer__score-card,
 .abc-viewer__editor {
   overflow: hidden;
@@ -66,6 +68,20 @@
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
+}
+
+.abc-viewer__print-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.abc-viewer__print-button {
+  height: 31px;
+  padding: 0 9px;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 10px;
 }
 
 .abc-viewer__zoom-control {
@@ -144,8 +160,6 @@
   scroll-behavior: smooth;
   padding: 25px clamp(16px, 4vw, 40px);
   background-color: #fffdf8;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 45px, #eae7dc 46px, transparent 47px);
-  background-position: 0 68px;
 }
 
 .abc-viewer__scroll-area { overflow: hidden; }
@@ -172,7 +186,6 @@
 .abc-viewer__score-canvas.is-empty {
   display: grid;
   place-items: center;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 45px, #eeebe2 46px, transparent 47px);
 }
 
 .abc-viewer__score-content {
@@ -209,7 +222,7 @@
   margin: 0 auto;
 }
 
-.abc-viewer__score-content.has-score { min-height: 100px; }
+.abc-viewer__score-content.has-score { min-height: 100px; padding-bottom: 24px; }
 
 .abc-viewer__empty {
   position: absolute;
@@ -499,12 +512,44 @@
     min-height: 210px;
   }
   .abc-viewer__score-tools { width: 100%; justify-content: space-between; }
+  .abc-viewer__print-actions { width: 100%; }
+  .abc-viewer__print-button { flex: 1; justify-content: center; }
   .abc-viewer__transport { align-items: stretch; flex-direction: column; gap: 13px; }
   .abc-viewer__transport-actions { min-height: 38px; }
   .abc-viewer__tempo { width: 100%; }
   .abc-viewer__editor { padding: 15px; }
   .abc-viewer__editor-tools { justify-content: flex-start; }
   .abc-viewer__textarea { min-height: 155px; }
+}
+
+@media print {
+  @page { margin: 12mm; }
+  body.fieldnote-printing > :not(.fieldnote-print-content) {
+    display: none !important;
+  }
+  .fieldnote-print-content {
+    display: block !important;
+    width: 100%;
+    color: #000;
+    background: #fff;
+  }
+  .fieldnote-print-content--score svg {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    margin: 0 auto;
+    break-inside: avoid;
+  }
+  .fieldnote-print-content--abc pre {
+    margin: 0;
+    color: #000;
+    background: #fff;
+    font: 10pt/1.45 monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

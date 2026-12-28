@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 declare global {
   interface Window {
     __fieldnoteTickCount: number;
+    __fieldnotePrintSnapshot?: { text: string; svgCount: number };
   }
 }
 
@@ -141,6 +142,54 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
     content: document.documentElement.scrollWidth,
   }));
   expect(pageWidths.content).toBeLessThanOrEqual(pageWidths.viewport);
+});
+
+test('viewer print buttons target the score and ABC text separately', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.print = () => {
+      const target = document.querySelector('.fieldnote-print-content');
+      window.__fieldnotePrintSnapshot = {
+        text: target?.textContent ?? '',
+        svgCount: target?.querySelectorAll('svg').length ?? 0,
+      };
+    };
+  });
+  await page.goto('/');
+  await page.getByTestId('input-abc-notation').fill(practiceScore);
+  await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+
+  await expect(page.getByTestId('button-open-abc-file')).toHaveText('Open');
+  await expect(page.locator('[aria-label="Playback controls"] > button').nth(0)).toHaveAttribute(
+    'data-testid',
+    'button-playback-start',
+  );
+  await expect(page.locator('[aria-label="Playback controls"] > button').nth(1))
+    .toHaveAttribute('data-testid', 'button-playback-stop');
+  await expect(page.getByTestId('score-viewport')).toHaveCSS('background-image', 'none');
+
+  await page.getByTestId('button-print-score').click();
+  await expect.poll(() => page.evaluate(() => window.__fieldnotePrintSnapshot?.svgCount)).toBe(1);
+  expect(await page.evaluate(() => document.body.classList.contains('fieldnote-printing'))).toBe(true);
+  await page.emulateMedia({ media: 'print' });
+  expect(await page.locator('.fieldnote-print-content').evaluate((element) => getComputedStyle(element).display))
+    .toBe('block');
+  expect(await page.locator('#root').evaluate((element) => getComputedStyle(element).display))
+    .toBe('none');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('.fieldnote-print-content')).toHaveCount(0);
+  await page.emulateMedia({ media: 'screen' });
+
+  await page.getByTestId('button-print-abc').click();
+  await expect.poll(() => page.evaluate(() => window.__fieldnotePrintSnapshot?.text))
+    .toBe(practiceScore);
+  expect(await page.evaluate(() => document.querySelector('.fieldnote-print-content pre')?.textContent))
+    .toBe(practiceScore);
+  await page.emulateMedia({ media: 'print' });
+  expect(await page.locator('.fieldnote-print-content').evaluate((element) => getComputedStyle(element).display))
+    .toBe('block');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('.fieldnote-print-content')).toHaveCount(0);
+  await page.emulateMedia({ media: 'screen' });
 });
 
 test('beat dots align with stems on a consistent staff line', async ({ page }) => {
@@ -407,7 +456,7 @@ test('vertical tracking scrolls down before the active bar leaves the viewer', a
       const viewportRect = element.getBoundingClientRect();
       return scoreElement.dataset.beatLine === '2'
         && dotY >= viewportRect.top + 8 && dotY <= viewportRect.top + element.clientHeight - 8
-        && dotY < scoreElement.getBoundingClientRect().bottom;
+        && dotY + 4.5 <= scoreElement.getBoundingClientRect().bottom;
     }),
     { timeout: 3_000 },
   ).toBe(true);
