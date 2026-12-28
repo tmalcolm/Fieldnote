@@ -140,6 +140,7 @@
   max-height: min(68vh, 720px);
   position: relative;
   overflow: auto;
+  scroll-behavior: smooth;
   padding: 25px clamp(16px, 4vw, 40px);
   background-color: #fffdf8;
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 45px, #eae7dc 46px, transparent 47px);

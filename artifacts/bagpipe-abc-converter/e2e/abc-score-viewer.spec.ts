@@ -129,7 +129,7 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
   expect(pageWidths.content).toBeLessThanOrEqual(pageWidths.viewport);
 });
 
-test('long scores scroll vertically inside the score viewer', async ({ page }) => {
+test('long scores auto-scroll smoothly to keep the beat marker visible', async ({ page }) => {
   await page.goto('/');
   const longScore = [
     'X:1',
@@ -146,12 +146,20 @@ test('long scores scroll vertically inside the score viewer', async ({ page }) =
   const dimensions = await viewport.evaluate((element) => ({
     content: element.scrollHeight,
     visible: element.clientHeight,
+    behavior: getComputedStyle(element).scrollBehavior,
   }));
   expect(dimensions.content).toBeGreaterThan(dimensions.visible);
+  expect(dimensions.behavior).toBe('smooth');
+  const maxScrollTop = dimensions.content - dimensions.visible;
   await viewport.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
   await expect
     .poll(() => viewport.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(0);
+  await page.getByTestId('button-playback-start').click();
+  await expect(page.getByTestId('status-playback')).toHaveText('Playing');
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollTop), { timeout: 3_000 })
+    .toBeLessThan(maxScrollTop);
 });

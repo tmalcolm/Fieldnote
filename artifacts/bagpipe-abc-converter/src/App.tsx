@@ -40,6 +40,7 @@ function Home() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const playbackStateRef = useRef<'stopped' | 'playing' | 'paused'>('stopped');
   const activeBpmRef = useRef(bpm);
+  const scoreScrollTimeoutRef = useRef<number | null>(null);
   const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
   const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
 
@@ -68,17 +69,36 @@ function Home() {
     const markerTop = svgRect.top - containerRect.top + (position.top + position.height) * scaleY + 4;
     container.style.setProperty('--beat-left', `${markerLeft}px`);
     container.style.setProperty('--beat-top', `${markerTop}px`);
-    container.style.setProperty('--beat-height', `${Math.max(14, position.height * scaleY)}px`);
+    const markerHeight = Math.max(14, position.height * scaleY);
+    container.style.setProperty('--beat-height', `${markerHeight}px`);
     container.dataset.beatActive = 'true';
-    const markerPageTop = containerRect.top + markerTop;
-    const safeTop = window.innerHeight * 0.18;
-    const safeBottom = window.innerHeight * 0.82;
-    if (markerPageTop < safeTop || markerPageTop > safeBottom) {
-      window.scrollBy({
-        top: markerPageTop - window.innerHeight / 2,
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      });
+    const viewport = container.closest<HTMLElement>('.abc-viewer__score-canvas');
+    if (!viewport || scoreScrollTimeoutRef.current !== null) return;
+    const viewportRect = viewport.getBoundingClientRect();
+    const viewportLeft = viewportRect.left + viewport.clientLeft;
+    const viewportTop = viewportRect.top + viewport.clientTop;
+    const markerScreenLeft = containerRect.left + markerLeft;
+    const markerScreenTop = containerRect.top + markerTop;
+    const edgePadding = 28;
+    let nextScrollLeft = viewport.scrollLeft;
+    let nextScrollTop = viewport.scrollTop;
+    if (markerScreenLeft < viewportLeft + edgePadding) {
+      nextScrollLeft += markerScreenLeft - (viewportLeft + edgePadding);
+    } else if (markerScreenLeft + 2 > viewportLeft + viewport.clientWidth - edgePadding) {
+      nextScrollLeft += markerScreenLeft + 2 - (viewportLeft + viewport.clientWidth - edgePadding);
     }
+    if (markerScreenTop < viewportTop + edgePadding) {
+      nextScrollTop += markerScreenTop - (viewportTop + edgePadding);
+    } else if (markerScreenTop + markerHeight > viewportTop + viewport.clientHeight - edgePadding) {
+      nextScrollTop += markerScreenTop + markerHeight - (viewportTop + viewport.clientHeight - edgePadding);
+    }
+    nextScrollLeft = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, nextScrollLeft));
+    nextScrollTop = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, nextScrollTop));
+    if (Math.abs(nextScrollLeft - viewport.scrollLeft) < 1 && Math.abs(nextScrollTop - viewport.scrollTop) < 1) return;
+    viewport.scrollTo({ left: nextScrollLeft, top: nextScrollTop, behavior: 'smooth' });
+    scoreScrollTimeoutRef.current = window.setTimeout(() => {
+      scoreScrollTimeoutRef.current = null;
+    }, 260);
   };
   const playMetronomeTick = () => {
     const context = audioContextRef.current;
@@ -191,6 +211,9 @@ function Home() {
   useEffect(() => () => {
     timingCallbacksRef.current?.stop();
     void audioContextRef.current?.close();
+    if (scoreScrollTimeoutRef.current !== null) {
+      window.clearTimeout(scoreScrollTimeoutRef.current);
+    }
   }, []);
 
   const startPlayback = async () => {
