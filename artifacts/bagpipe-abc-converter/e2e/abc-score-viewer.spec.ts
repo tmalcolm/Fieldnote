@@ -184,6 +184,12 @@ test('viewer print buttons target the score and ABC text separately', async ({ p
   });
   expect(editorToolPositions.score.left).toBeGreaterThanOrEqual(editorToolPositions.open.right - 1);
   expect(editorToolPositions.abc.left).toBeGreaterThanOrEqual(editorToolPositions.score.right - 1);
+  expect(
+    Math.abs(
+      (editorToolPositions.score.left - editorToolPositions.open.right)
+        - (editorToolPositions.abc.left - editorToolPositions.score.right),
+    ),
+  ).toBeLessThan(1);
   expect(Math.abs(editorToolPositions.abc.top - editorToolPositions.open.top)).toBeLessThan(8);
   await page.setViewportSize({ width: 1280, height: 720 });
 
