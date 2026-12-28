@@ -361,6 +361,7 @@ test('horizontal tracking keeps the active bar-end marker inside the viewer', as
 });
 
 test('vertical tracking scrolls down before the active bar leaves the viewer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   const scoreText = [
     'X:1',
@@ -369,10 +370,11 @@ test('vertical tracking scrolls down before the active bar leaves the viewer', a
     'L:1/4',
     'Q:1/4=280',
     'K:C',
-    Array.from({ length: 48 }, () => 'CDEF|').join(''),
+    Array.from({ length: 12 }, () => 'CDEF|').join(''),
   ].join('\n');
   await page.getByTestId('input-abc-notation').fill(scoreText);
   await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+  const originalHeight = await page.getByTestId('score-container').evaluate(el => el.clientHeight);
   for (let zoomStep = 0; zoomStep < 10; zoomStep += 1) {
     await page.getByTestId('button-score-zoom-in').click();
   }
@@ -382,15 +384,18 @@ test('vertical tracking scrolls down before the active bar leaves the viewer', a
   const dimensions = await viewport.evaluate((element) => ({
     content: element.scrollHeight,
     visible: element.clientHeight,
+    renderedHeight: element.querySelector('svg')!.getBoundingClientRect().height,
+    unclippedHeight: element.querySelector('[data-testid="score-container"]')!.clientHeight,
     overflowY: getComputedStyle(element).overflowY,
-    scrollbarGutter: getComputedStyle(element).scrollbarGutter,
   }));
   expect(dimensions.content).toBeGreaterThan(dimensions.visible);
+  expect(dimensions.renderedHeight).toBeGreaterThan(originalHeight * 1.9);
+  expect(dimensions.unclippedHeight).toBeGreaterThanOrEqual(dimensions.renderedHeight - 1);
   expect(dimensions.overflowY).toBe('scroll');
-  expect(dimensions.scrollbarGutter).toContain('stable');
+  await expect(page.getByTestId('score-vertical-thumb')).toBeVisible();
   await page.getByTestId('button-playback-start').click();
   await expect.poll(async () => Number(await score.getAttribute('data-beat-line')), { timeout: 20_000 })
-    .toBeGreaterThan(2);
+    .toBe(2);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop), { timeout: 3_000 })
     .toBeGreaterThan(0);
   await expect.poll(
@@ -400,7 +405,9 @@ test('vertical tracking scrolls down before the active bar leaves the viewer', a
       const dotY = scoreElement.getBoundingClientRect().top
         + Number.parseFloat(scoreElement.style.getPropertyValue('--beat-top'));
       const viewportRect = element.getBoundingClientRect();
-      return dotY >= viewportRect.top + 8 && dotY <= viewportRect.bottom - 8;
+      return scoreElement.dataset.beatLine === '2'
+        && dotY >= viewportRect.top + 8 && dotY <= viewportRect.top + element.clientHeight - 8
+        && dotY < scoreElement.getBoundingClientRect().bottom;
     }),
     { timeout: 3_000 },
   ).toBe(true);

@@ -1,5 +1,6 @@
 import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
 import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, Volume2 } from 'lucide-react';
+import * as ScrollArea from '@radix-ui/react-scroll-area';
 import './abc-score-viewer.css';
 
 type AbcScoreViewerProps = {
@@ -102,17 +103,28 @@ export function AbcScoreViewer({
           </div>
         )}
 
-        <div className={`abc-viewer__score-canvas${hasScoreText ? ` has-score${scoreZoom > 100 ? ' is-zoomed' : ''}` : ' is-empty'}`} data-testid="score-viewport">
-          {!hasScoreText && !renderError && (
-            <div className="abc-viewer__empty" data-testid="empty-score">
-              <div className="abc-viewer__empty-mark"><FileMusic size={23} strokeWidth={1.5} /></div>
-              <strong>Your score will appear here</strong>
-              <p>Add ABC notation below to bring the staff into view.</p>
-              <span className="abc-viewer__empty-rule" />
-            </div>
-          )}
-          <div ref={scoreContainerRef} className="abc-viewer__score-content" style={{ width: `${scoreZoom}%` }} data-testid="score-container" />
-        </div>
+        <ScrollArea.Root type="auto" className="abc-viewer__scroll-area">
+          <ScrollArea.Viewport disableImplicitContentElement className={`abc-viewer__score-canvas${hasScoreText ? ` has-score${scoreZoom > 100 ? ' is-zoomed' : ''}` : ' is-empty'}`} data-testid="score-viewport">
+            {!hasScoreText && !renderError && (
+              <div className="abc-viewer__empty" data-testid="empty-score">
+                <div className="abc-viewer__empty-mark"><FileMusic size={23} strokeWidth={1.5} /></div>
+                <strong>Your score will appear here</strong>
+                <p>Add ABC notation below to bring the staff into view.</p>
+                <span className="abc-viewer__empty-rule" />
+              </div>
+            )}
+            {/* abcjs computes its height as a percentage of its parent's width. */}
+            <ScrollArea.Content style={{ display: 'block', minWidth: 0, width: `${scoreZoom}%` }}>
+              <div ref={scoreContainerRef} className="abc-viewer__score-content" data-testid="score-container" />
+            </ScrollArea.Content>
+          </ScrollArea.Viewport>
+          {(['vertical', 'horizontal'] as const).map(orientation => (
+            <ScrollArea.Scrollbar key={orientation} orientation={orientation} className="abc-viewer__scrollbar">
+              <ScrollArea.Thumb className="abc-viewer__thumb" data-testid={`score-${orientation}-thumb`} />
+            </ScrollArea.Scrollbar>
+          ))}
+          <ScrollArea.Corner />
+        </ScrollArea.Root>
 
         <div className="abc-viewer__transport">
           <div className="abc-viewer__transport-actions" aria-label="Playback controls">

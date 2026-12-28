@@ -1,0 +1,1 @@
+- [Score zoom](score-zoom.md) — verify the last staff is reachable, not just that the viewport scrolls.
