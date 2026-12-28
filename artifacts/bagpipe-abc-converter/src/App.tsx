@@ -149,7 +149,6 @@ function Home() {
           </section>
           <aside className="panel action-panel">
             <div className="section-title"><span className="step-number">02</span> Choose your output</div>
-            <h2 style={{ marginTop: 15 }}>A one-way trip<br />to ABC.</h2>
             <p className="intro">Pick the arrangement that suits the way you work. Nothing edits your original files.</p>
             <label className={`choice ${format === 'separate' ? 'selected' : ''}`} data-testid="choice-separate">
               <input type="radio" name="output-format" checked={format === 'separate'} onChange={() => setFormat('separate')} data-testid="radio-separate" />
