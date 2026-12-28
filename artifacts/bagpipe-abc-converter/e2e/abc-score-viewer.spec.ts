@@ -247,6 +247,55 @@ test('viewer print buttons target the score and ABC text separately', async ({ p
   await page.emulateMedia({ media: 'screen' });
 });
 
+test('tunebook navigation renders each X-numbered tune and scrolls the editor', async ({ page }) => {
+  await page.goto('/');
+  const tunebook = [
+    'X: 1',
+    'T: First practice tune',
+    'M: 4/4',
+    'L: 1/4',
+    'K: C',
+    'CDEF|GABc|',
+    'X: 7',
+    'T: Second practice tune',
+    'M: 3/4',
+    'L: 1/4',
+    'K: G',
+    'GAB|cde|',
+    'X: 12',
+    'T: Third practice tune',
+    'M: 2/4',
+    'L: 1/4',
+    'K: D',
+    'DE|FG|',
+  ].join('\n');
+  const editor = page.getByTestId('input-abc-notation');
+  await editor.fill(tunebook);
+  const score = page.getByTestId('score-container').locator('svg');
+  await expect(score).toContainText('First practice tune');
+  const navigation = page.getByTestId('tunebook-navigation');
+  await expect(navigation).toBeVisible();
+  await expect(page.getByTestId('text-selected-tune')).toHaveText('X: 1');
+  await expect(page.getByTestId('button-previous-tune')).toBeDisabled();
+
+  await page.getByTestId('button-next-tune').click();
+  await expect(page.getByTestId('text-selected-tune')).toHaveText('X: 7');
+  await expect(score).toContainText('Second practice tune');
+  await expect.poll(() => editor.evaluate((element: HTMLTextAreaElement) => element.scrollTop))
+    .toBeGreaterThan(0);
+  await expect(page.getByTestId('button-previous-tune')).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath('tunebook-navigation.png') });
+
+  await page.getByTestId('button-next-tune').click();
+  await expect(page.getByTestId('text-selected-tune')).toHaveText('X: 12');
+  await expect(score).toContainText('Third practice tune');
+  await expect(page.getByTestId('button-next-tune')).toBeDisabled();
+
+  await page.getByTestId('button-previous-tune').click();
+  await expect(page.getByTestId('text-selected-tune')).toHaveText('X: 7');
+  await expect(score).toContainText('Second practice tune');
+});
+
 test('beat dots align with stems on a consistent staff line', async ({ page }) => {
   await page.goto('/');
   const score = [

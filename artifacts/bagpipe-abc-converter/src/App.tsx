@@ -8,6 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { convertSources, consolidateTunes, downloadCollection, downloadSeparateZip, type ConvertedTune, type SourceFile } from '@/lib/conversion';
 import { getBarAnchoredBeatTimes } from '@/lib/beat-grid';
+import { splitAbcTunebook } from '@/lib/abc-tunebook';
 import { Activity, AlertTriangle, ArrowDownToLine, AudioLines, Check, CheckCheck, ChevronDown, CircleHelp, FileAudio2, FileCode2, FolderOpen, FolderTree, HardDrive, LoaderCircle, LockKeyhole, Music2, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import {
   Route,
@@ -56,6 +57,7 @@ function Home() {
   const [notice, setNotice] = useState<{ text: string; kind: 'info' | 'warning'; retry?: boolean } | null>(null);
   const [selectedTune, setSelectedTune] = useState<string | null>(null);
   const [abcText, setAbcText] = useState('');
+  const [selectedAbcTuneIndex, setSelectedAbcTuneIndex] = useState(0);
   const [bpm, setBpm] = useState(DEFAULT_BPM);
   const [playbackState, setPlaybackState] = useState<'stopped' | 'playing' | 'paused'>('stopped');
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -72,7 +74,13 @@ function Home() {
   const lastBeatLineRef = useRef<number | null>(null);
   const lineStartScrollHoldUntilRef = useRef(0);
   const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
+  const abcTunebook = useMemo(() => splitAbcTunebook(abcText), [abcText]);
+  const activeAbcTune = abcTunebook[selectedAbcTuneIndex] ?? abcTunebook[0];
   const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
+
+  useEffect(() => {
+    setSelectedAbcTuneIndex((current) => Math.min(current, Math.max(0, abcTunebook.length - 1)));
+  }, [abcTunebook.length]);
 
   const updatePlaybackState = (nextState: 'stopped' | 'playing' | 'paused') => {
     playbackStateRef.current = nextState;
@@ -270,7 +278,7 @@ function Home() {
     visualObjectRef.current = null;
     container.replaceChildren();
     container.classList.remove('has-score');
-    if (!abcText.trim()) {
+    if (!abcText.trim() || !activeAbcTune) {
       setRenderError(null);
       return;
     }
@@ -280,7 +288,7 @@ function Home() {
         const abcjs = abcjsModuleRef.current ?? await import('abcjs');
         if (cancelled) return;
         abcjsModuleRef.current = abcjs;
-        const tunes = abcjs.renderAbc(container, abcText, {
+        const tunes = abcjs.renderAbc(container, activeAbcTune.text, {
           add_classes: true,
           responsive: 'resize',
           staffwidth: 900,
@@ -311,7 +319,7 @@ function Home() {
       timingCallbacksRef.current?.stop();
       timingCallbacksRef.current = null;
     };
-  }, [abcText, mode]);
+  }, [abcText, activeAbcTune, mode]);
 
   useEffect(() => {
     const currentTiming = timingCallbacksRef.current;
@@ -452,6 +460,7 @@ function Home() {
   const openAbcFile = (text: string) => {
     scoreTempoSignatureRef.current = null;
     setBpm(visualObjectRef.current ? getDisplayedScoreBpm(visualObjectRef.current) : DEFAULT_BPM);
+    setSelectedAbcTuneIndex(0);
     setAbcText(text);
   };
 
@@ -540,6 +549,9 @@ function Home() {
             abcText={abcText}
             onAbcTextChange={setAbcText}
             onAbcFileLoad={openAbcFile}
+            tunebook={abcTunebook}
+            selectedTuneIndex={activeAbcTune ? abcTunebook.indexOf(activeAbcTune) : 0}
+            onSelectTune={setSelectedAbcTuneIndex}
             scoreContainerRef={scoreContainerRef}
             bpm={bpm}
             onBpmChange={setBpm}

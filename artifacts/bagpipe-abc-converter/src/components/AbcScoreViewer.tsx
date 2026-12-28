@@ -1,12 +1,16 @@
-import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
+import { type ChangeEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, Printer, Save as SaveIcon, Volume2 } from 'lucide-react';
 import * as ScrollArea from '@radix-ui/react-scroll-area';
+import type { AbcTuneSection } from '@/lib/abc-tunebook';
 import './abc-score-viewer.css';
 
 type AbcScoreViewerProps = {
   abcText: string;
   onAbcTextChange: (value: string) => void;
   onAbcFileLoad: (value: string) => void;
+  tunebook: AbcTuneSection[];
+  selectedTuneIndex: number;
+  onSelectTune: (index: number) => void;
   scoreContainerRef: RefObject<HTMLDivElement | null>;
   bpm: number;
   onBpmChange: (value: number) => void;
@@ -35,6 +39,9 @@ export function AbcScoreViewer({
   abcText,
   onAbcTextChange,
   onAbcFileLoad,
+  tunebook,
+  selectedTuneIndex,
+  onSelectTune,
   scoreContainerRef,
   bpm,
   onBpmChange,
@@ -48,7 +55,18 @@ export function AbcScoreViewer({
   const boundedBpm = Math.min(280, Math.max(20, bpm));
   const [scoreZoom, setScoreZoom] = useState(100);
   const abcFileInputRef = useRef<HTMLInputElement>(null);
+  const notationTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const selectedTune = tunebook[selectedTuneIndex];
+  const selectedTuneLineIndex = selectedTune
+    ? abcText.slice(0, selectedTune.start).split('\n').length - 1
+    : 0;
+  useEffect(() => {
+    const textarea = notationTextareaRef.current;
+    if (!textarea || tunebook.length < 2 || !selectedTune) return;
+    const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 29;
+    textarea.scrollTop = Math.max(0, (selectedTuneLineIndex - 1) * lineHeight);
+  }, [selectedTuneIndex, selectedTuneLineIndex, tunebook.length]);
   const saveAbcFile = () => {
     if (!abcText.trim()) return;
     const downloadUrl = URL.createObjectURL(new Blob([abcText], { type: 'text/plain;charset=utf-8' }));
@@ -214,6 +232,33 @@ export function AbcScoreViewer({
             </span>
           </div>
 
+          {tunebook.length > 1 && selectedTune && (
+            <nav className="abc-viewer__tunebook-nav" aria-label="Tunebook navigation" data-testid="tunebook-navigation">
+              <span className="abc-viewer__tunebook-label">Tunebook</span>
+              <button
+                className="abc-viewer__tunebook-button"
+                type="button"
+                onClick={() => onSelectTune(selectedTuneIndex - 1)}
+                disabled={selectedTuneIndex <= 0}
+                aria-label="Previous tune"
+                data-testid="button-previous-tune"
+              >
+                &lt;&lt;
+              </button>
+              <output aria-live="polite" data-testid="text-selected-tune">X: {selectedTune.reference}</output>
+              <button
+                className="abc-viewer__tunebook-button"
+                type="button"
+                onClick={() => onSelectTune(selectedTuneIndex + 1)}
+                disabled={selectedTuneIndex >= tunebook.length - 1}
+                aria-label="Next tune"
+                data-testid="button-next-tune"
+              >
+                &gt;&gt;
+              </button>
+            </nav>
+          )}
+
           <div className="abc-viewer__tempo" data-testid="control-tempo">
             <div className="abc-viewer__tempo-heading">
               <span><Volume2 size={14} strokeWidth={1.8} /> TEMPO</span>
@@ -317,6 +362,7 @@ export function AbcScoreViewer({
         {fileError && <div className="abc-viewer__file-error" role="alert" data-testid="status-open-abc-error">{fileError}</div>}
         <label className="abc-viewer__sr-only" htmlFor="abc-notation">ABC notation</label>
         <textarea
+          ref={notationTextareaRef}
           id="abc-notation"
           className="abc-viewer__textarea"
           value={abcText}
