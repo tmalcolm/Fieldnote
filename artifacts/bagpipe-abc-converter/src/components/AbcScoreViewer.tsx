@@ -1,5 +1,5 @@
 import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
-import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, Printer, Volume2 } from 'lucide-react';
+import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, Printer, Save as SaveIcon, Volume2 } from 'lucide-react';
 import * as ScrollArea from '@radix-ui/react-scroll-area';
 import './abc-score-viewer.css';
 
@@ -16,6 +16,20 @@ type AbcScoreViewerProps = {
   onStop: () => void;
   renderError: string | null;
 };
+
+function getAbcFilename(abcText: string) {
+  const title = abcText.match(/^\s*T:\s*(.+)$/m)?.[1] ?? 'fieldnote-score';
+  const safeTitle = title
+    .normalize('NFC')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/[. ]+$/g, '')
+    .trim();
+  const usableTitle = safeTitle && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(safeTitle)
+    ? safeTitle
+    : 'fieldnote-score';
+  return `${usableTitle}.abc`;
+}
 
 export function AbcScoreViewer({
   abcText,
@@ -35,6 +49,17 @@ export function AbcScoreViewer({
   const [scoreZoom, setScoreZoom] = useState(100);
   const abcFileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const saveAbcFile = () => {
+    if (!abcText.trim()) return;
+    const downloadUrl = URL.createObjectURL(new Blob([abcText], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = getAbcFilename(abcText);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+  };
   const printViewerContent = (target: 'score' | 'abc') => {
     const printHost = document.createElement('main');
     printHost.className = 'fieldnote-print-content';
@@ -246,6 +271,16 @@ export function AbcScoreViewer({
             >
               <FileUp size={14} />
               Open
+            </button>
+            <button
+              className="btn abc-viewer__print-button"
+              type="button"
+              onClick={saveAbcFile}
+              disabled={!hasScoreText}
+              data-testid="button-save-abc"
+            >
+              <SaveIcon size={14} />
+              Save
             </button>
             <div className="abc-viewer__print-actions" aria-label="Print options">
               <button

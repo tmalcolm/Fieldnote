@@ -515,7 +515,21 @@
 }
 
 @media print {
-  @page { margin: 12mm; }
+  @page {
+    margin: 12mm;
+    @top-left { content: ""; }
+    @top-center { content: ""; }
+    @top-right { content: ""; }
+    @bottom-left { content: ""; }
+    @bottom-center { content: ""; }
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      color: #555;
+      font: 9pt/1 sans-serif;
+      text-align: right;
+      vertical-align: middle;
+    }
+  }
   body.fieldnote-printing > :not(.fieldnote-print-content) {
     display: none !important;
   }

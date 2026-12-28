@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 declare global {
   interface Window {
@@ -178,25 +179,53 @@ test('viewer print buttons target the score and ABC text separately', async ({ p
     };
     return {
       open: bounds('button-open-abc-file'),
+      save: bounds('button-save-abc'),
       score: bounds('button-print-score'),
       abc: bounds('button-print-abc'),
     };
   });
-  expect(editorToolPositions.score.left).toBeGreaterThanOrEqual(editorToolPositions.open.right - 1);
+  expect(editorToolPositions.save.left).toBeGreaterThanOrEqual(editorToolPositions.open.right - 1);
+  expect(editorToolPositions.score.left).toBeGreaterThanOrEqual(editorToolPositions.save.right - 1);
   expect(editorToolPositions.abc.left).toBeGreaterThanOrEqual(editorToolPositions.score.right - 1);
   expect(
     Math.abs(
-      (editorToolPositions.score.left - editorToolPositions.open.right)
+      (editorToolPositions.save.left - editorToolPositions.open.right)
+        - (editorToolPositions.score.left - editorToolPositions.save.right),
+    ),
+  ).toBeLessThan(1);
+  expect(
+    Math.abs(
+      (editorToolPositions.score.left - editorToolPositions.save.right)
         - (editorToolPositions.abc.left - editorToolPositions.score.right),
     ),
   ).toBeLessThan(1);
   expect(Math.abs(editorToolPositions.abc.top - editorToolPositions.open.top)).toBeLessThan(8);
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('button-save-abc').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('Fieldnote practice.abc');
+  const downloadPath = await download.path();
+  if (!downloadPath) throw new Error('The browser did not create the ABC download.');
+  expect(await readFile(downloadPath, 'utf8')).toBe(practiceScore);
+
   await page.getByTestId('button-print-score').click();
   await expect.poll(() => page.evaluate(() => window.__fieldnotePrintSnapshot?.svgCount)).toBe(1);
   expect(await page.evaluate(() => document.body.classList.contains('fieldnote-printing'))).toBe(true);
   await page.emulateMedia({ media: 'print' });
+  const printPageRules = await page.evaluate(() => Array.from(document.styleSheets)
+    .flatMap((sheet) => {
+      try {
+        return Array.from(sheet.cssRules).map((rule) => rule.cssText);
+      } catch {
+        return [];
+      }
+    })
+    .join('\n'));
+  expect(printPageRules).toContain('@top-center');
+  expect(printPageRules).toContain('@bottom-right');
+  expect(printPageRules).toContain('counter(page)');
   expect(await page.locator('.fieldnote-print-content').evaluate((element) => getComputedStyle(element).display))
     .toBe('block');
   expect(await page.locator('#root').evaluate((element) => getComputedStyle(element).display))
