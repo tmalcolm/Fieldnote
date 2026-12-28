@@ -104,14 +104,26 @@ function Home() {
     const svg = container?.querySelector('svg');
     if (!container || !svg) return;
     const containerRect = container.getBoundingClientRect();
+    const svgRect = svg.getBoundingClientRect();
+    const viewBox = svg.viewBox.baseVal;
+    const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
+    const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
+    const eventAnchorScreenX = svgRect.left + (beatEvent?.left ?? position.left) * scaleX;
     const noteheads = beatEvent?.elements?.flatMap((group) =>
       group.flatMap((element) => Array.from(element.querySelectorAll('.abcjs-notehead'))),
     ) ?? [];
     const noteheadRects = noteheads
       .map((notehead) => notehead.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0);
+    container.dataset.debugBeatHeads = noteheadRects
+      .map((rect) => Math.round(rect.left + rect.width / 2))
+      .join(',');
     const principalNotehead = noteheadRects.reduce<DOMRect | null>(
-      (rightmost, rect) => !rightmost || rect.left + rect.width / 2 > rightmost.left + rightmost.width / 2 ? rect : rightmost,
+      (nearest, rect) => !nearest
+        || Math.abs(rect.left + rect.width / 2 - eventAnchorScreenX)
+          < Math.abs(nearest.left + nearest.width / 2 - eventAnchorScreenX)
+        ? rect
+        : nearest,
       null,
     );
     const stems = beatEvent?.elements?.flatMap((group) =>
@@ -128,10 +140,6 @@ function Home() {
           return currentDistance < closestDistance ? rect : closest;
         }, null)
       : null;
-    const svgRect = svg.getBoundingClientRect();
-    const viewBox = svg.viewBox.baseVal;
-    const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
-    const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
     const noteAnchorX = principalStem
       ? principalStem.left + principalStem.width / 2
       : principalNotehead
