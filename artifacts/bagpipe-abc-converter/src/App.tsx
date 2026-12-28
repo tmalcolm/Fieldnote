@@ -77,8 +77,8 @@ function Home() {
   const playbackStateRef = useRef<'stopped' | 'playing' | 'paused'>('stopped');
   const activeQuarterBpmRef = useRef(bpm);
   const scoreTempoSignatureRef = useRef<string | null>(null);
-  const scoreScrollTimeoutRef = useRef<number | null>(null);
   const lastBeatLineRef = useRef<number | null>(null);
+  const lineStartScrollHoldUntilRef = useRef(0);
   const totalBytes = useMemo(() => sources.reduce((sum, item) => sum + item.file.size, 0), [sources]);
   const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
 
@@ -92,6 +92,7 @@ function Home() {
     container.dataset.beatActive = 'false';
     delete container.dataset.beatLine;
     lastBeatLineRef.current = null;
+    lineStartScrollHoldUntilRef.current = 0;
     container.style.removeProperty('--beat-left');
     container.style.removeProperty('--beat-top');
   };
@@ -151,42 +152,60 @@ function Home() {
       lastBeatLineRef.current = beatLine;
       container.dataset.beatLine = String(beatLine);
     }
+    if (startsNewLine) {
+      lineStartScrollHoldUntilRef.current = performance.now() + 750;
+    }
     const viewport = container.closest<HTMLElement>('.abc-viewer__score-canvas');
     if (!viewport) return;
-    if (scoreScrollTimeoutRef.current !== null) {
-      if (!startsNewLine) return;
-      window.clearTimeout(scoreScrollTimeoutRef.current);
-      scoreScrollTimeoutRef.current = null;
-    }
     const viewportRect = viewport.getBoundingClientRect();
     const viewportLeft = viewportRect.left + viewport.clientLeft;
     const viewportTop = viewportRect.top + viewport.clientTop;
     const markerScreenLeft = containerRect.left + markerLeft;
-    const markerScreenTop = containerRect.top + markerTop;
     const edgePadding = 28;
     const markerDiameter = 9;
     const markerRadius = markerDiameter / 2;
+    const leftSafeEdge = viewportLeft + edgePadding;
+    const rightSafeEdge = viewportLeft + viewport.clientWidth - edgePadding;
+    const currentLineBars = beatLine === undefined
+      ? []
+      : Array.from(svg.querySelectorAll<SVGElement>(`.abcjs-bar.abcjs-l${beatLine}`));
+    const nextBarEnd = currentLineBars
+      .map((bar) => bar.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.right > markerScreenLeft + markerRadius)
+      .sort((left, right) => left.left - right.left)[0];
     let nextScrollLeft = startsNewLine ? 0 : viewport.scrollLeft;
     let nextScrollTop = viewport.scrollTop;
-    if (!startsNewLine) {
-      if (markerScreenLeft - markerRadius < viewportLeft + edgePadding) {
-        nextScrollLeft += markerScreenLeft - markerRadius - (viewportLeft + edgePadding);
-      } else if (markerScreenLeft + markerRadius > viewportLeft + viewport.clientWidth - edgePadding) {
-        nextScrollLeft += markerScreenLeft + markerRadius - (viewportLeft + viewport.clientWidth - edgePadding);
+    const holdingLineStart = !startsNewLine && performance.now() < lineStartScrollHoldUntilRef.current;
+    if (!startsNewLine && !holdingLineStart) {
+      const minimumScrollDelta = Math.max(
+        markerScreenLeft + markerRadius - rightSafeEdge,
+        nextBarEnd ? nextBarEnd.right - rightSafeEdge : Number.NEGATIVE_INFINITY,
+      );
+      const maximumScrollDelta = markerScreenLeft - markerRadius - leftSafeEdge;
+      let scrollDelta = 0;
+      if (minimumScrollDelta <= maximumScrollDelta) {
+        if (minimumScrollDelta > 0) scrollDelta = minimumScrollDelta;
+        else if (maximumScrollDelta < 0) scrollDelta = maximumScrollDelta;
+      } else {
+        // If one measure is wider than the viewport, keep the active beat visible.
+        scrollDelta = maximumScrollDelta;
       }
+      nextScrollLeft += scrollDelta;
     }
-    if (markerScreenTop - markerRadius < viewportTop + edgePadding) {
-      nextScrollTop += markerScreenTop - markerRadius - (viewportTop + edgePadding);
-    } else if (markerScreenTop + markerRadius > viewportTop + viewport.clientHeight - edgePadding) {
-      nextScrollTop += markerScreenTop + markerRadius - (viewportTop + viewport.clientHeight - edgePadding);
+    const systemScreenTop = svgRect.top + staffTop * scaleY;
+    const systemScreenBottom = svgRect.top + (staffTop + staffHeight) * scaleY;
+    const topSafeEdge = viewportTop + edgePadding;
+    const bottomSafeEdge = viewportTop + viewport.clientHeight - edgePadding;
+    const systemBottomPadding = 10 + markerRadius;
+    if (systemScreenTop < topSafeEdge) {
+      nextScrollTop += systemScreenTop - topSafeEdge;
+    } else if (systemScreenBottom + systemBottomPadding > bottomSafeEdge) {
+      nextScrollTop += systemScreenBottom + systemBottomPadding - bottomSafeEdge;
     }
     nextScrollLeft = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, nextScrollLeft));
     nextScrollTop = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, nextScrollTop));
     if (Math.abs(nextScrollLeft - viewport.scrollLeft) < 1 && Math.abs(nextScrollTop - viewport.scrollTop) < 1) return;
     viewport.scrollTo({ left: nextScrollLeft, top: nextScrollTop, behavior: 'smooth' });
-    scoreScrollTimeoutRef.current = window.setTimeout(() => {
-      scoreScrollTimeoutRef.current = null;
-    }, 260);
   };
   const playMetronomeTick = () => {
     const context = audioContextRef.current;
@@ -311,9 +330,6 @@ function Home() {
   useEffect(() => () => {
     timingCallbacksRef.current?.stop();
     void audioContextRef.current?.close();
-    if (scoreScrollTimeoutRef.current !== null) {
-      window.clearTimeout(scoreScrollTimeoutRef.current);
-    }
   }, []);
 
   const startPlayback = async () => {

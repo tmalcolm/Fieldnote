@@ -298,14 +298,100 @@ test('the next score line scrolls fully left to reveal its clef', async ({ page 
     async () => Number(await score.getAttribute('data-beat-line')),
     { timeout: 8_000 },
   ).toBeGreaterThan(0);
-  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft), { timeout: 3_000 })
-    .toBe(0);
+  const currentLineClefIsVisible = () => viewport.evaluate((element) => {
+    const scoreElement = element.querySelector<HTMLElement>('[data-testid="score-container"]');
+    const svg = scoreElement?.querySelector('svg');
+    const line = scoreElement?.dataset.beatLine;
+    if (!scoreElement || !svg || line === undefined) return false;
+    const clef = svg.querySelector(`.abcjs-clef.abcjs-l${line}`);
+    const clefRect = clef?.getBoundingClientRect();
+    const viewportRect = element.getBoundingClientRect();
+    return Boolean(clefRect)
+      && clefRect!.left >= viewportRect.left
+      && clefRect!.right <= viewportRect.right;
+  });
+  await expect.poll(currentLineClefIsVisible, { timeout: 2_500 }).toBe(true);
+});
 
-  const clef = page.getByTestId('score-container').locator('svg .abcjs-clef').first();
-  await expect(clef).toBeVisible();
-  const [clefBox, viewportBox] = await Promise.all([clef.boundingBox(), viewport.boundingBox()]);
-  expect(clefBox).not.toBeNull();
-  expect(viewportBox).not.toBeNull();
-  expect(clefBox!.x).toBeGreaterThanOrEqual(viewportBox!.x);
-  expect(clefBox!.x + clefBox!.width).toBeLessThanOrEqual(viewportBox!.x + viewportBox!.width);
+test('horizontal tracking keeps the active bar-end marker inside the viewer', async ({ page }) => {
+  await page.goto('/');
+  const scoreText = [
+    'X:1',
+    'T:Bar-end visibility',
+    'M:4/4',
+    'L:1/4',
+    'Q:1/4=280',
+    'K:C',
+    Array.from({ length: 12 }, () => 'CDEF|').join(''),
+  ].join('\n');
+  await page.getByTestId('input-abc-notation').fill(scoreText);
+  for (let zoomStep = 0; zoomStep < 10; zoomStep += 1) {
+    await page.getByTestId('button-score-zoom-in').click();
+  }
+
+  const viewport = page.getByTestId('score-viewport');
+  const score = page.getByTestId('score-container');
+  await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth))
+    .toBeGreaterThan(0);
+  await page.getByTestId('button-playback-start').click();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft), { timeout: 5_000 })
+    .toBeGreaterThan(0);
+
+  const currentBarIsVisible = () => page.evaluate(() => {
+    const scoreElement = document.querySelector<HTMLElement>('[data-testid="score-container"]');
+    const viewportElement = document.querySelector<HTMLElement>('[data-testid="score-viewport"]');
+    const svg = scoreElement?.querySelector('svg');
+    const line = Number(scoreElement?.dataset.beatLine);
+    if (!scoreElement || !viewportElement || !svg || !Number.isFinite(line)) return false;
+    const markerX = scoreElement.getBoundingClientRect().left
+      + Number.parseFloat(scoreElement.style.getPropertyValue('--beat-left'));
+    const viewportRect = viewportElement.getBoundingClientRect();
+    const nextBar = Array.from(svg.querySelectorAll<SVGElement>(`.abcjs-bar.abcjs-l${line}`))
+      .map((bar) => bar.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.right > markerX + 4)
+      .sort((left, right) => left.left - right.left)[0];
+    return Boolean(nextBar)
+      && nextBar!.left >= viewportRect.left + 8
+      && nextBar!.right <= viewportRect.right - 8;
+  });
+  await expect.poll(currentBarIsVisible, { timeout: 4_000 }).toBe(true);
+});
+
+test('vertical tracking scrolls down before the active bar leaves the viewer', async ({ page }) => {
+  await page.goto('/');
+  const scoreText = [
+    'X:1',
+    'T:Vertical tracking',
+    'M:4/4',
+    'L:1/4',
+    'Q:1/4=280',
+    'K:C',
+    Array.from({ length: 48 }, () => 'CDEF|').join(''),
+  ].join('\n');
+  await page.getByTestId('input-abc-notation').fill(scoreText);
+  await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+
+  const viewport = page.getByTestId('score-viewport');
+  const score = page.getByTestId('score-container');
+  const dimensions = await viewport.evaluate((element) => ({
+    content: element.scrollHeight,
+    visible: element.clientHeight,
+  }));
+  expect(dimensions.content).toBeGreaterThan(dimensions.visible);
+  await page.getByTestId('button-playback-start').click();
+  await expect.poll(async () => Number(await score.getAttribute('data-beat-line')), { timeout: 20_000 })
+    .toBeGreaterThan(2);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop), { timeout: 3_000 })
+    .toBeGreaterThan(0);
+  await expect.poll(
+    () => viewport.evaluate((element) => {
+      const scoreElement = element.querySelector<HTMLElement>('[data-testid="score-container"]');
+      if (!scoreElement) return false;
+      const dotY = scoreElement.getBoundingClientRect().top
+        + Number.parseFloat(scoreElement.style.getPropertyValue('--beat-top'));
+      const viewportRect = element.getBoundingClientRect();
+      return dotY >= viewportRect.top + 8 && dotY <= viewportRect.bottom - 8;
+    }),
+    { timeout: 3_000 },
+  ).toBe(true);
 });
