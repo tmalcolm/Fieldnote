@@ -113,19 +113,33 @@ function Home() {
       (rightmost, rect) => !rightmost || rect.left + rect.width / 2 > rightmost.left + rightmost.width / 2 ? rect : rightmost,
       null,
     );
-    let markerLeft: number;
-    let markerTop: number;
-    if (principalNotehead) {
-      markerLeft = principalNotehead.left - containerRect.left + principalNotehead.width / 2;
-      markerTop = principalNotehead.bottom - containerRect.top + 6;
-    } else {
-      const svgRect = svg.getBoundingClientRect();
-      const viewBox = svg.viewBox.baseVal;
-      const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
-      const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
-      markerLeft = svgRect.left - containerRect.left + position.left * scaleX;
-      markerTop = svgRect.top - containerRect.top + (position.top + position.height) * scaleY + 4;
-    }
+    const stems = beatEvent?.elements?.flatMap((group) =>
+      group.flatMap((element) => Array.from(element.querySelectorAll('.abcjs-stem'))),
+    ) ?? [];
+    const stemRects = stems
+      .map((stem) => stem.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0);
+    const principalStem = principalNotehead
+      ? stemRects.reduce<DOMRect | null>((closest, rect) => {
+          const headX = principalNotehead.left + principalNotehead.width / 2;
+          const closestDistance = closest ? Math.abs(closest.left + closest.width / 2 - headX) : Infinity;
+          const currentDistance = Math.abs(rect.left + rect.width / 2 - headX);
+          return currentDistance < closestDistance ? rect : closest;
+        }, null)
+      : null;
+    const svgRect = svg.getBoundingClientRect();
+    const viewBox = svg.viewBox.baseVal;
+    const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
+    const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
+    const noteAnchorX = principalStem
+      ? principalStem.left + principalStem.width / 2
+      : principalNotehead
+        ? principalNotehead.left + principalNotehead.width / 2
+        : svgRect.left + position.left * scaleX;
+    const staffTop = beatEvent?.top ?? position.top;
+    const staffHeight = beatEvent?.height ?? position.height;
+    const markerLeft = noteAnchorX - containerRect.left;
+    const markerTop = svgRect.top - containerRect.top + (staffTop + staffHeight) * scaleY + 10;
     container.style.setProperty('--beat-left', `${markerLeft}px`);
     container.style.setProperty('--beat-top', `${markerTop}px`);
     container.dataset.beatActive = 'true';

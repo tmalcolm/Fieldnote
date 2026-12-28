@@ -129,7 +129,7 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
   expect(pageWidths.content).toBeLessThanOrEqual(pageWidths.viewport);
 });
 
-test('score tempo sets the BPM and beat dots stay on principal notes', async ({ page }) => {
+test('beat dots align with stems on a consistent staff line', async ({ page }) => {
   await page.goto('/');
   const score = [
     'X:1',
@@ -159,20 +159,35 @@ test('score tempo sets the BPM and beat dots stay on principal notes', async ({ 
       null,
     );
     if (!rightmost) throw new Error(`No notehead found at index ${index}`);
+    const principalStem = Array.from(note.querySelectorAll('.abcjs-stem'))
+      .map((stem) => stem.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .reduce<DOMRect | null>(
+        (closest, rect) => !closest
+          || Math.abs(rect.left + rect.width / 2 - (rightmost.left + rightmost.width / 2))
+            < Math.abs(closest.left + closest.width / 2 - (rightmost.left + rightmost.width / 2))
+          ? rect
+          : closest,
+        null,
+      );
+    if (!principalStem) throw new Error(`No note stem found at index ${index}`);
     return {
       beatDotX: Number.parseFloat(element.style.getPropertyValue('--beat-left')),
-      noteheadX: rightmost.left + rightmost.width / 2 - element.getBoundingClientRect().left,
+      stemX: principalStem.left + principalStem.width / 2 - element.getBoundingClientRect().left,
+      beatDotY: Number.parseFloat(element.style.getPropertyValue('--beat-top')),
       noteheadCount: noteheads.length,
     };
   }, noteIndex);
 
   const firstNote = await readAlignment(0);
   expect(firstNote.noteheadCount).toBeGreaterThan(1);
-  expect(firstNote.beatDotX).toBeCloseTo(firstNote.noteheadX, 0);
+  expect(firstNote.beatDotX).toBeCloseTo(firstNote.stemX, 0);
 
   const thirdNote = await readAlignment(2);
   await expect.poll(async () => (await readAlignment(2)).beatDotX, { timeout: 3_000 })
-    .toBeCloseTo(thirdNote.noteheadX, 0);
+    .toBeCloseTo(thirdNote.stemX, 0);
+  const thirdAlignment = await readAlignment(2);
+  expect(thirdAlignment.beatDotY).toBeCloseTo(firstNote.beatDotY, 0);
 });
 
 test('a non-quarter-note ABC tempo keeps its written BPM and beat spacing', async ({ page }) => {
