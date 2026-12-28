@@ -40,6 +40,9 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
   });
   await page.goto('/');
   await expect(page.getByTestId('section-abc-score-viewer')).toBeVisible();
+  await expect(page.locator('header.topbar').getByTestId('button-mode-view')).toBeVisible();
+  await expect(page.locator('main').getByTestId('button-mode-view')).toHaveCount(0);
+  await expect(page.getByTestId('status-local-processing')).toHaveCount(0);
   await expect(page.getByTestId('button-mode-view')).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -370,14 +373,21 @@ test('vertical tracking scrolls down before the active bar leaves the viewer', a
   ].join('\n');
   await page.getByTestId('input-abc-notation').fill(scoreText);
   await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+  for (let zoomStep = 0; zoomStep < 10; zoomStep += 1) {
+    await page.getByTestId('button-score-zoom-in').click();
+  }
 
   const viewport = page.getByTestId('score-viewport');
   const score = page.getByTestId('score-container');
   const dimensions = await viewport.evaluate((element) => ({
     content: element.scrollHeight,
     visible: element.clientHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    scrollbarGutter: getComputedStyle(element).scrollbarGutter,
   }));
   expect(dimensions.content).toBeGreaterThan(dimensions.visible);
+  expect(dimensions.overflowY).toBe('auto');
+  expect(dimensions.scrollbarGutter).toContain('stable');
   await page.getByTestId('button-playback-start').click();
   await expect.poll(async () => Number(await score.getAttribute('data-beat-line')), { timeout: 20_000 })
     .toBeGreaterThan(2);

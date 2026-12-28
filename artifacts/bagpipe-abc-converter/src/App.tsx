@@ -192,15 +192,13 @@ function Home() {
       }
       nextScrollLeft += scrollDelta;
     }
-    const systemScreenTop = svgRect.top + staffTop * scaleY;
-    const systemScreenBottom = svgRect.top + (staffTop + staffHeight) * scaleY;
+    const markerScreenTop = containerRect.top + markerTop;
     const topSafeEdge = viewportTop + edgePadding;
     const bottomSafeEdge = viewportTop + viewport.clientHeight - edgePadding;
-    const systemBottomPadding = 10 + markerRadius;
-    if (systemScreenTop < topSafeEdge) {
-      nextScrollTop += systemScreenTop - topSafeEdge;
-    } else if (systemScreenBottom + systemBottomPadding > bottomSafeEdge) {
-      nextScrollTop += systemScreenBottom + systemBottomPadding - bottomSafeEdge;
+    if (markerScreenTop - markerRadius < topSafeEdge) {
+      nextScrollTop += markerScreenTop - markerRadius - topSafeEdge;
+    } else if (markerScreenTop + markerRadius > bottomSafeEdge) {
+      nextScrollTop += markerScreenTop + markerRadius - bottomSafeEdge;
     }
     nextScrollLeft = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, nextScrollLeft));
     nextScrollTop = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, nextScrollTop));
@@ -456,13 +454,12 @@ function Home() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand" data-testid="text-brand"><span className="brand-mark"><AudioLines size={19} strokeWidth={1.8} /></span><span>Fieldnote <span style={{ fontWeight: 500, color: '#82877e' }}>/ tune tools</span></span></div>
-        <div className="top-meta" data-testid="status-local-processing"><span className="led" /> Runs entirely in your browser <LockKeyhole size={13} /></div>
-      </header>
-      <main className="main">
         <div className="mode-switch" role="group" aria-label="Choose a tool">
           <button className={`mode-button${mode === 'view' ? ' active' : ''}`} type="button" aria-pressed={mode === 'view'} onClick={() => setMode('view')} data-testid="button-mode-view">View</button>
           <button className={`mode-button${mode === 'convert' ? ' active' : ''}`} type="button" aria-pressed={mode === 'convert'} onClick={() => setMode('convert')} data-testid="button-mode-convert">Convert</button>
         </div>
+      </header>
+      <main className="main">
         {mode === 'convert' ? (
           <>
         <div className="workbench">

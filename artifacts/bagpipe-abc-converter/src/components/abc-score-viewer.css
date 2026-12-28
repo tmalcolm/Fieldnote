@@ -139,12 +139,24 @@
   min-height: 235px;
   max-height: min(68vh, 720px);
   position: relative;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #aeb4a9 #f5f3ec;
   padding: 25px clamp(16px, 4vw, 40px);
   background-color: #fffdf8;
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 45px, #eae7dc 46px, transparent 47px);
   background-position: 0 68px;
+}
+
+.abc-viewer__score-canvas::-webkit-scrollbar { width: 10px; height: 10px; }
+.abc-viewer__score-canvas::-webkit-scrollbar-track { background: #f5f3ec; }
+.abc-viewer__score-canvas::-webkit-scrollbar-thumb {
+  border: 2px solid #f5f3ec;
+  border-radius: 8px;
+  background: #aeb4a9;
 }
 
 .abc-viewer__score-canvas.is-empty {
