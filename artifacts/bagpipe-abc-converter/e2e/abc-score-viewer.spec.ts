@@ -386,7 +386,7 @@ test('vertical tracking scrolls down before the active bar leaves the viewer', a
     scrollbarGutter: getComputedStyle(element).scrollbarGutter,
   }));
   expect(dimensions.content).toBeGreaterThan(dimensions.visible);
-  expect(dimensions.overflowY).toBe('auto');
+  expect(dimensions.overflowY).toBe('scroll');
   expect(dimensions.scrollbarGutter).toContain('stable');
   await page.getByTestId('button-playback-start').click();
   await expect.poll(async () => Number(await score.getAttribute('data-beat-line')), { timeout: 20_000 })

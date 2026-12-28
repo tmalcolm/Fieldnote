@@ -159,6 +159,12 @@
   background: #aeb4a9;
 }
 
+.abc-viewer__score-canvas.has-score.is-zoomed {
+  height: min(68vh, 720px);
+  max-height: none;
+  overflow-y: scroll;
+}
+
 .abc-viewer__score-canvas.is-empty {
   display: grid;
   place-items: center;
@@ -484,6 +490,10 @@
 
 @media (max-width: 600px) {
   .abc-viewer__score-canvas { min-height: 210px; padding: 18px 13px; }
+  .abc-viewer__score-canvas.has-score.is-zoomed {
+    height: min(52vh, 470px);
+    min-height: 210px;
+  }
   .abc-viewer__score-tools { width: 100%; justify-content: space-between; }
   .abc-viewer__transport { align-items: stretch; flex-direction: column; gap: 13px; }
   .abc-viewer__transport-actions { min-height: 38px; }

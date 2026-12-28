@@ -102,7 +102,7 @@ export function AbcScoreViewer({
           </div>
         )}
 
-        <div className={`abc-viewer__score-canvas${hasScoreText ? ' has-score' : ' is-empty'}`} data-testid="score-viewport">
+        <div className={`abc-viewer__score-canvas${hasScoreText ? ` has-score${scoreZoom > 100 ? ' is-zoomed' : ''}` : ' is-empty'}`} data-testid="score-viewport">
           {!hasScoreText && !renderError && (
             <div className="abc-viewer__empty" data-testid="empty-score">
               <div className="abc-viewer__empty-mark"><FileMusic size={23} strokeWidth={1.5} /></div>
