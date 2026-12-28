@@ -413,56 +413,38 @@ test('vertical tracking scrolls down before the active bar leaves the viewer', a
   ).toBe(true);
 });
 
-test('beat tracking visits the opening notes after a dotted note and meter change', async ({ page }) => {
+test('the beat dot reaches the first note of every bar after a short bar', async ({ page }) => {
   await page.goto('/');
-  const notation = [
-    'R: march',
-    'M: 4/4',
-    'L: 1/8',
-    'Q: 1/4=280',
-    'K: Gmaj',
+  // The first bar is half an eighth note short, as reported from a real tune.
+  await page.getByTestId('input-abc-notation').fill([
+    'R: march', 'M: 4/4', 'L: 1/8', 'Q: 1/4=280', 'K: Gmaj',
     'dd/-d/ed/- d/dB/-B/AG/-| G>GABB- B/AE/-E<D-|D>D-D/GG/- G/GA/Bd |d>B A3/4A/4-A/A/- A/BA/-A2 |',
     'z/d/d/e/-e/dd/- d/BA/-A<G |A/B/B/B/-B/AE/- E<D-Dz/B/ |[M:2/4]E/GG/- G/4G3/4A |[M:4/4]B/dd/-d/B/A GGAG |',
-  ].join('\n');
-  await page.getByTestId('input-abc-notation').fill(notation);
+  ].join('\n'));
   const score = page.getByTestId('score-container');
   await expect(score.locator('svg')).toBeVisible();
-
-  await page.evaluate(() => {
-    const container = document.querySelector<HTMLElement>('[data-testid="score-container"]')!;
-    (window as typeof window & { __beatNotes?: Array<Record<string, unknown>> }).__beatNotes = [];
-    let lastLeft = '';
-    const observer = new MutationObserver(() => {
-      const left = container.style.getPropertyValue('--beat-left');
-      if (!left || left === lastLeft) return;
-      lastLeft = left;
-      const marker = container.getBoundingClientRect().left + Number.parseFloat(left);
-      const notes = Array.from(container.querySelectorAll<SVGGElement>('svg [data-name="note"]'))
-        .map((note, index) => {
-          const rect = note.getBoundingClientRect();
-          return { index, center: rect.left + rect.width / 2 };
-        });
-      const nearest = notes.reduce((best, note) =>
-        Math.abs(note.center - marker) < Math.abs(best.center - marker) ? note : best,
-      );
-      (window as typeof window & { __beatNotes?: Array<Record<string, unknown>> }).__beatNotes?.push({
-        ...nearest,
-        marker: Math.round(marker),
-        line: container.dataset.beatLine,
-        heads: container.dataset.debugBeatHeads,
+  await score.evaluate((container: HTMLElement) => {
+    const visited: string[] = [];
+    (window as unknown as { __visited: string[] }).__visited = visited;
+    new MutationObserver(() => {
+      if (container.dataset.beatActive !== 'true') return;
+      const x = container.getBoundingClientRect().left
+        + Number.parseFloat(container.style.getPropertyValue('--beat-left'));
+      const line = container.dataset.beatLine;
+      container.querySelectorAll(`[data-name="note"].abcjs-l${line}.abcjs-n0`).forEach((note) => {
+        const head = note.querySelector('.abcjs-notehead')!.getBoundingClientRect();
+        if (Math.abs(head.left + head.width / 2 - x) < 9) {
+          visited.push(note.getAttribute('class')!.match(/abcjs-mm\d+/)![0] + `-l${line}`);
+        }
       });
-    });
-    observer.observe(container, { attributes: true, attributeFilter: ['style'] });
+    }).observe(container, { attributes: true, attributeFilter: ['style', 'data-beat-line'] });
   });
+  const downbeatNotes = await score.locator('[data-name="note"].abcjs-n0').count();
+  expect(downbeatNotes).toBeGreaterThanOrEqual(7);
 
   await page.getByTestId('button-playback-start').click();
   await expect(page.getByTestId('status-playback')).toHaveText('Playing');
-  await expect.poll(() => page.evaluate(() =>
-    (window as typeof window & { __beatNotes?: Array<Record<string, unknown>> }).__beatNotes?.length ?? 0,
-  ), { timeout: 20_000 }).toBeGreaterThanOrEqual(30);
-  await page.getByTestId('button-playback-stop').click();
-  const observedNotes = await page.evaluate(() =>
-    (window as typeof window & { __beatNotes?: Array<Record<string, unknown>> }).__beatNotes ?? [],
-  );
-  console.log('Beat note observations:', JSON.stringify(observedNotes));
+  await expect(page.getByTestId('status-playback')).toHaveText('Ready', { timeout: 15_000 });
+  const visited = await page.evaluate(() => (window as unknown as { __visited: string[] }).__visited);
+  expect(new Set(visited).size).toBe(downbeatNotes);
 });

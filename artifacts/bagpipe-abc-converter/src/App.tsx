@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { convertSources, consolidateTunes, downloadCollection, downloadSeparateZip, type ConvertedTune, type SourceFile } from '@/lib/conversion';
+import { getBarAnchoredBeatTimes } from '@/lib/beat-grid';
 import { Activity, AlertTriangle, ArrowDownToLine, AudioLines, Check, CheckCheck, ChevronDown, CircleHelp, FileAudio2, FileCode2, FolderOpen, FolderTree, HardDrive, LoaderCircle, LockKeyhole, Music2, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import {
   Route,
@@ -42,15 +43,6 @@ function getScoreBeatLengthInQuarterNotes(visualObject: AbcJs.TuneObject) {
 
 function getQuarterNoteBpm(visualObject: AbcJs.TuneObject, displayedBpm: number) {
   return displayedBpm * getScoreBeatLengthInQuarterNotes(visualObject);
-}
-
-function getBeatSubdivisions(scoreBeatLength: number) {
-  for (let subdivisions = 1; subdivisions <= 32; subdivisions += 1) {
-    if (Math.abs(scoreBeatLength * subdivisions - Math.round(scoreBeatLength * subdivisions)) < 0.0001) {
-      return subdivisions;
-    }
-  }
-  return 32;
 }
 
 function Home() {
@@ -104,26 +96,14 @@ function Home() {
     const svg = container?.querySelector('svg');
     if (!container || !svg) return;
     const containerRect = container.getBoundingClientRect();
-    const svgRect = svg.getBoundingClientRect();
-    const viewBox = svg.viewBox.baseVal;
-    const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
-    const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
-    const eventAnchorScreenX = svgRect.left + (beatEvent?.left ?? position.left) * scaleX;
     const noteheads = beatEvent?.elements?.flatMap((group) =>
       group.flatMap((element) => Array.from(element.querySelectorAll('.abcjs-notehead'))),
     ) ?? [];
     const noteheadRects = noteheads
       .map((notehead) => notehead.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0);
-    container.dataset.debugBeatHeads = noteheadRects
-      .map((rect) => Math.round(rect.left + rect.width / 2))
-      .join(',');
     const principalNotehead = noteheadRects.reduce<DOMRect | null>(
-      (nearest, rect) => !nearest
-        || Math.abs(rect.left + rect.width / 2 - eventAnchorScreenX)
-          < Math.abs(nearest.left + nearest.width / 2 - eventAnchorScreenX)
-        ? rect
-        : nearest,
+      (rightmost, rect) => !rightmost || rect.left + rect.width / 2 > rightmost.left + rightmost.width / 2 ? rect : rightmost,
       null,
     );
     const stems = beatEvent?.elements?.flatMap((group) =>
@@ -140,6 +120,10 @@ function Home() {
           return currentDistance < closestDistance ? rect : closest;
         }, null)
       : null;
+    const svgRect = svg.getBoundingClientRect();
+    const viewBox = svg.viewBox.baseVal;
+    const scaleX = viewBox.width ? svgRect.width / viewBox.width : 1;
+    const scaleY = viewBox.height ? svgRect.height / viewBox.height : 1;
     const noteAnchorX = principalStem
       ? principalStem.left + principalStem.width / 2
       : principalNotehead
@@ -181,9 +165,10 @@ function Home() {
       .map((bar) => bar.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.right > markerScreenLeft + markerRadius)
       .sort((left, right) => left.left - right.left)[0];
-    let nextScrollLeft = startsNewLine ? 0 : viewport.scrollLeft;
-    let nextScrollTop = viewport.scrollTop;
     const holdingLineStart = !startsNewLine && performance.now() < lineStartScrollHoldUntilRef.current;
+    // Keep aiming at the line start while held, or a vertical scroll would cancel it midway.
+    let nextScrollLeft = startsNewLine || holdingLineStart ? 0 : viewport.scrollLeft;
+    let nextScrollTop = viewport.scrollTop;
     if (!startsNewLine && !holdingLineStart) {
       const minimumScrollDelta = Math.max(
         markerScreenLeft + markerRadius - rightSafeEdge,
@@ -237,22 +222,34 @@ function Home() {
     const abcjs = abcjsModuleRef.current;
     if (!abcjs) throw new Error('The score renderer is still loading.');
     const scoreBeatLength = getScoreBeatLengthInQuarterNotes(visualObject);
-    const beatSubdivisions = getBeatSubdivisions(scoreBeatLength);
-    return new abcjs.TimingCallbacks(visualObject, {
+    const timing = new abcjs.TimingCallbacks(visualObject, {
       qpm: tempo,
-      beatSubdivisions,
       beatCallback: (beatNumber, totalBeats, _totalTime, position, debugInfo) => {
         if (beatNumber >= totalBeats) {
           updatePlaybackState('stopped');
           clearBeatMarker();
           return;
         }
-        const scoreBeat = beatNumber / scoreBeatLength;
-        if (Math.abs(scoreBeat - Math.round(scoreBeat)) > 0.0001) return;
         showBeatMarker(position, debugInfo.ev);
         playMetronomeTick();
       },
     });
+    // Replace abcjs's single running pulse with one that restarts at each bar line.
+    const schedule = timing as unknown as {
+      qpm: number;
+      beatStarts: { b: number; ts: number }[];
+      totalBeats: number;
+    };
+    const events = timing.noteTimings;
+    const beatTimes = getBarAnchoredBeatTimes(
+      events,
+      (60000 / schedule.qpm) * scoreBeatLength,
+      events[0]?.millisecondsPerMeasure ?? 0,
+    );
+    const endMs = events[events.length - 1]?.milliseconds ?? 0;
+    schedule.beatStarts = [...beatTimes, endMs].map((ts, b) => ({ b, ts }));
+    schedule.totalBeats = beatTimes.length;
+    return timing;
   };
 
   useEffect(() => {
