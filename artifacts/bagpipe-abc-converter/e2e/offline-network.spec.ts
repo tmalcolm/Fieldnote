@@ -73,7 +73,15 @@ test('generated offline site converts BMW and BWW without external requests', as
     }
 
     await page.getByTestId('button-mode-view').click();
-    await page.getByTestId('input-abc-notation').fill(practiceScore);
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByTestId('button-open-abc-file').click();
+    const fileChooser = await fileChooserPromise;
+    await fileChooser.setFiles({
+      name: 'offline-practice.abc',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(practiceScore),
+    });
+    await expect(page.getByTestId('input-abc-notation')).toHaveValue(practiceScore);
     await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
     await page.getByTestId('button-playback-start').click();
     await expect(page.getByTestId('score-container')).toHaveAttribute(

@@ -410,11 +410,35 @@
   font-size: 10px;
 }
 
+.abc-viewer__editor-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.abc-viewer__open-button {
+  height: 32px;
+  white-space: nowrap;
+}
+
 .abc-viewer__editor-hint {
   padding-top: 4px;
   color: #9a9a90;
   font: 9px var(--app-font-mono, monospace);
   letter-spacing: .08em;
+}
+
+.abc-viewer__file-error {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #eed7cb;
+  border-radius: 6px;
+  background: #fbf0e9;
+  color: #a34f40;
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .abc-viewer__textarea {
@@ -466,6 +490,7 @@
   .abc-viewer__transport-actions { min-height: 38px; }
   .abc-viewer__tempo { width: 100%; }
   .abc-viewer__editor { padding: 15px; }
+  .abc-viewer__editor-tools { justify-content: flex-start; }
   .abc-viewer__textarea { min-height: 155px; }
 }
 

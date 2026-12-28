@@ -1,5 +1,5 @@
-import type { RefObject } from 'react';
-import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, Minus, Plus, ScanLine, Volume2 } from 'lucide-react';
+import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
+import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, ScanLine, Volume2 } from 'lucide-react';
 import './abc-score-viewer.css';
 
 type AbcScoreViewerProps = {
@@ -29,6 +29,26 @@ export function AbcScoreViewer({
 }: AbcScoreViewerProps) {
   const hasScoreText = abcText.trim().length > 0;
   const boundedBpm = Math.min(280, Math.max(20, bpm));
+  const abcFileInputRef = useRef<HTMLInputElement>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const openSelectedAbcFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!/\.abc$/i.test(file.name)) {
+      setFileError('Choose a file with the .abc extension.');
+      input.value = '';
+      return;
+    }
+    try {
+      onAbcTextChange(await file.text());
+      setFileError(null);
+    } catch {
+      setFileError('This ABC file could not be opened. Try another file.');
+    } finally {
+      input.value = '';
+    }
+  };
 
   return (
     <section className="abc-viewer" aria-label="ABC score viewer" data-testid="section-abc-score-viewer">
@@ -164,14 +184,37 @@ export function AbcScoreViewer({
             <div className="abc-viewer__editor-title"><span className="abc-viewer__editor-index">ABC</span> Tune notation</div>
             <p>Edits update the score above as you work.</p>
           </div>
-          <span className="abc-viewer__editor-hint">PLAIN TEXT</span>
+          <div className="abc-viewer__editor-tools">
+            <button
+              className="btn abc-viewer__open-button"
+              type="button"
+              onClick={() => abcFileInputRef.current?.click()}
+              data-testid="button-open-abc-file"
+            >
+              <FileUp size={14} />
+              Open ABC file
+            </button>
+            <span className="abc-viewer__editor-hint">PLAIN TEXT</span>
+            <input
+              ref={abcFileInputRef}
+              type="file"
+              accept=".abc,text/plain"
+              hidden
+              onChange={openSelectedAbcFile}
+              data-testid="input-open-abc-file"
+            />
+          </div>
         </div>
+        {fileError && <div className="abc-viewer__file-error" role="alert" data-testid="status-open-abc-error">{fileError}</div>}
         <label className="abc-viewer__sr-only" htmlFor="abc-notation">ABC notation</label>
         <textarea
           id="abc-notation"
           className="abc-viewer__textarea"
           value={abcText}
-          onChange={(event) => onAbcTextChange(event.currentTarget.value)}
+          onChange={(event) => {
+            setFileError(null);
+            onAbcTextChange(event.currentTarget.value);
+          }}
           placeholder={'X:1\nT:My tune\nM:4/4\nL:1/8\nK:A\nA2 d2 e2 f2 |'}
           spellCheck={false}
           autoCapitalize="off"

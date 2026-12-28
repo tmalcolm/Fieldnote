@@ -32,9 +32,21 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
 
   const editor = page.getByTestId('input-abc-notation');
   await expect(page.getByTestId('empty-score')).toBeVisible();
-  await editor.fill(practiceScore);
+  const fileContents = practiceScore.replace('Fieldnote practice', 'Loaded from ABC file');
+  const fileChooserPromise = page.waitForEvent('filechooser');
+  await page.getByTestId('button-open-abc-file').click();
+  const fileChooser = await fileChooserPromise;
+  await fileChooser.setFiles({
+    name: 'loaded-score.abc',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(fileContents),
+  });
+  await expect(editor).toHaveValue(fileContents);
   await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
   await expect(page.getByTestId('empty-score')).toHaveCount(0);
+  await expect(page.getByTestId('score-container').locator('svg')).toContainText(
+    'Loaded from ABC file',
+  );
 
   const tempo = page.getByTestId('input-tempo');
   const tempoValue = page.getByTestId('text-tempo-value');
