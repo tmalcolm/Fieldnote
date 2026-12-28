@@ -50,6 +50,8 @@ test('generated offline site converts BMW and BWW without external requests', as
   try {
     await page.goto('/');
     await expect(page.getByTestId('text-brand')).toContainText('Fieldnote');
+    await expect(page.getByTestId('section-abc-score-viewer')).toBeVisible();
+    await page.getByTestId('button-mode-convert').click();
     await page.getByTestId('input-source-files').setInputFiles(fixtures);
     await expect(page.getByTestId('text-file-count')).toHaveText('2 FILES');
     await page.getByTestId('button-convert').click();

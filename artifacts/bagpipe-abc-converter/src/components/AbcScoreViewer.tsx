@@ -1,5 +1,5 @@
 import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
-import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, ScanLine, Volume2 } from 'lucide-react';
+import { Activity, CircleAlert, CirclePause, CirclePlay, CircleStop, FileMusic, FileUp, Minus, Plus, Volume2 } from 'lucide-react';
 import './abc-score-viewer.css';
 
 type AbcScoreViewerProps = {
@@ -29,6 +29,7 @@ export function AbcScoreViewer({
 }: AbcScoreViewerProps) {
   const hasScoreText = abcText.trim().length > 0;
   const boundedBpm = Math.min(280, Math.max(20, bpm));
+  const [scoreZoom, setScoreZoom] = useState(100);
   const abcFileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const openSelectedAbcFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -52,18 +53,6 @@ export function AbcScoreViewer({
 
   return (
     <section className="abc-viewer" aria-label="ABC score viewer" data-testid="section-abc-score-viewer">
-      <div className="abc-viewer__heading">
-        <div>
-          <div className="abc-viewer__eyebrow"><span className="abc-viewer__eyebrow-dot" /> FIELDNOTE · VIEW</div>
-          <h2 className="abc-viewer__title">A closer look at the tune.</h2>
-          <p className="abc-viewer__description">Read the score, set a comfortable pace, and make small edits as you practice.</p>
-        </div>
-        <div className="abc-viewer__local-tag" data-testid="status-score-local">
-          <ScanLine size={14} strokeWidth={1.8} />
-          <span>On this device</span>
-        </div>
-      </div>
-
       <div className="abc-viewer__score-card">
         <div className="abc-viewer__score-toolbar">
           <div className="abc-viewer__score-label">
@@ -73,9 +62,34 @@ export function AbcScoreViewer({
               <span>{hasScoreText ? 'ABC notation · rendered locally' : 'Ready for your notation'}</span>
             </div>
           </div>
-          <div className={`abc-viewer__playback-status is-${playbackState}`} role="status" data-testid="status-playback">
-            <span className="abc-viewer__status-led" />
-            {playbackState === 'playing' ? 'Playing' : playbackState === 'paused' ? 'Paused' : 'Ready'}
+          <div className="abc-viewer__score-tools">
+            <div className="abc-viewer__zoom-control" aria-label="Score zoom controls">
+              <button
+                className="abc-viewer__zoom-button"
+                type="button"
+                onClick={() => setScoreZoom((current) => Math.max(50, current - 10))}
+                disabled={scoreZoom <= 50}
+                aria-label="Zoom out"
+                data-testid="button-score-zoom-out"
+              >
+                <Minus size={13} />
+              </button>
+              <output className="abc-viewer__zoom-value" data-testid="text-score-zoom">{scoreZoom}%</output>
+              <button
+                className="abc-viewer__zoom-button"
+                type="button"
+                onClick={() => setScoreZoom((current) => Math.min(200, current + 10))}
+                disabled={scoreZoom >= 200}
+                aria-label="Zoom in"
+                data-testid="button-score-zoom-in"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+            <div className={`abc-viewer__playback-status is-${playbackState}`} role="status" data-testid="status-playback">
+              <span className="abc-viewer__status-led" />
+              {playbackState === 'playing' ? 'Playing' : playbackState === 'paused' ? 'Paused' : 'Ready'}
+            </div>
           </div>
         </div>
 
@@ -95,7 +109,7 @@ export function AbcScoreViewer({
               <span className="abc-viewer__empty-rule" />
             </div>
           )}
-          <div ref={scoreContainerRef} className="abc-viewer__score-content" data-testid="score-container" />
+          <div ref={scoreContainerRef} className="abc-viewer__score-content" style={{ width: `${scoreZoom}%` }} data-testid="score-container" />
         </div>
 
         <div className="abc-viewer__transport">

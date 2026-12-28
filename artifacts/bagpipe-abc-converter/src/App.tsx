@@ -18,7 +18,7 @@ import {
 const queryClient = new QueryClient();
 
 function Home() {
-  const [mode, setMode] = useState<'view' | 'convert'>('convert');
+  const [mode, setMode] = useState<'view' | 'convert'>('view');
   const [sources, setSources] = useState<SourceFile[]>([]);
   const [tunes, setTunes] = useState<ConvertedTune[]>([]);
   const [busy, setBusy] = useState(false);
@@ -149,6 +149,11 @@ function Home() {
           add_classes: true,
           responsive: 'resize',
           staffwidth: 900,
+          wrap: {
+            preferredMeasuresPerLine: 4,
+            minSpacing: 1.8,
+            maxSpacing: 2.7,
+          },
         });
         const visualObject = tunes[0];
         if (!visualObject) throw new Error('No score was found in this ABC notation.');

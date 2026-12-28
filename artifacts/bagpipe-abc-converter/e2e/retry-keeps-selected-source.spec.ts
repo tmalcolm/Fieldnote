@@ -27,6 +27,7 @@ test('retry converts the selected score without reopening the file picker', asyn
   });
 
   await page.goto('/');
+  await page.getByTestId('button-mode-convert').click();
   await page.getByTestId('input-source-files').setInputFiles(fixturePath);
   const sourceRow = page.getByTestId('row-source-gold-piobaireachd.bww');
   await expect(sourceRow).toBeVisible();

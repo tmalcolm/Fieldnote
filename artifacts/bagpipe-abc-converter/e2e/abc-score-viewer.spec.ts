@@ -28,7 +28,11 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
     };
   });
   await page.goto('/');
-  await page.getByTestId('button-mode-view').click();
+  await expect(page.getByTestId('section-abc-score-viewer')).toBeVisible();
+  await expect(page.getByTestId('button-mode-view')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   const editor = page.getByTestId('input-abc-notation');
   await expect(page.getByTestId('empty-score')).toBeVisible();
@@ -47,6 +51,24 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
   await expect(page.getByTestId('score-container').locator('svg')).toContainText(
     'Loaded from ABC file',
   );
+
+  await page.getByTestId('button-score-zoom-in').click();
+  await page.getByTestId('button-score-zoom-in').click();
+  await expect(page.getByTestId('text-score-zoom')).toHaveText('120%');
+  const scoreViewport = page.getByTestId('score-viewport');
+  const scoreWidths = await scoreViewport.evaluate((viewport) => ({
+    content: viewport.scrollWidth,
+    visible: viewport.clientWidth,
+  }));
+  expect(scoreWidths.content).toBeGreaterThan(scoreWidths.visible);
+  await scoreViewport.evaluate((viewport) => {
+    viewport.scrollLeft = viewport.scrollWidth;
+  });
+  await expect
+    .poll(() => scoreViewport.evaluate((viewport) => viewport.scrollLeft))
+    .toBeGreaterThan(0);
+  await page.getByTestId('button-score-zoom-out').click();
+  await page.getByTestId('button-score-zoom-out').click();
 
   const tempo = page.getByTestId('input-tempo');
   const tempoValue = page.getByTestId('text-tempo-value');
@@ -105,4 +127,31 @@ test('ABC notation renders live and metronome controls work from 20 to 280 BPM',
     content: document.documentElement.scrollWidth,
   }));
   expect(pageWidths.content).toBeLessThanOrEqual(pageWidths.viewport);
+});
+
+test('long scores scroll vertically inside the score viewer', async ({ page }) => {
+  await page.goto('/');
+  const longScore = [
+    'X:1',
+    'T:Long practice score',
+    'M:4/4',
+    'L:1/4',
+    'K:C',
+    Array.from({ length: 40 }, () => 'CDEF|GABc|').join(''),
+  ].join('\n');
+  await page.getByTestId('input-abc-notation').fill(longScore);
+  await expect(page.getByTestId('score-container').locator('svg')).toBeVisible();
+
+  const viewport = page.getByTestId('score-viewport');
+  const dimensions = await viewport.evaluate((element) => ({
+    content: element.scrollHeight,
+    visible: element.clientHeight,
+  }));
+  expect(dimensions.content).toBeGreaterThan(dimensions.visible);
+  await viewport.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
 });
