@@ -16,6 +16,17 @@ const practiceScore = [
   'CDEF|GABc|',
 ].join('\n');
 
+test('licenses link opens notices without the removed heading', async ({ page }) => {
+  await page.goto('/');
+  const link = page.getByTestId('link-converter-notices');
+  await expect(link).toHaveText('Licenses & notices');
+  const popupPromise = page.waitForEvent('popup');
+  await link.click();
+  const notices = await popupPromise;
+  await expect(notices.locator('body')).toContainText('The bww_abc Python modules');
+  await expect(notices.locator('body')).not.toContainText('Conversion engine attribution');
+});
+
 test('ABC notation renders live and metronome controls work from 20 to 280 BPM', async ({
   page,
 }) => {

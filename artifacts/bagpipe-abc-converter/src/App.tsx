@@ -532,7 +532,7 @@ function Home() {
             renderError={renderError}
           />
         )}
-        <div className="footer"><span><CircleHelp size={13} /> BMW / BWW in · ABC out</span><span><ShieldCheck size={13} /> Scores stay local · engine loads on first use · No .pio</span><a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Converter license &amp; notices</a></div>
+        <div className="footer"><span><CircleHelp size={13} /> BMW / BWW in · ABC out</span><span><ShieldCheck size={13} /> Scores stay local · engine loads on first use · No .pio</span><a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Licenses &amp; notices</a></div>
       </main>
     </div>
   );
