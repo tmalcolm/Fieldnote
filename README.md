@@ -6,8 +6,7 @@ upload them.
 
 ## Download the offline app
 
-The [Fieldnote offline packaging workflow](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yaml)
-creates separate Windows and macOS ZIP artifacts. Open the [releases page](https://github.com/tmalcolm/Fieldnote/releases) and download the latest ZIP package: 
+Open the [releases page](https://github.com/tmalcolm/Fieldnote/releases) and download the latest ZIP package: 
 
 - Windows x64 ZIP — artifact name: `fieldnote-windows.zip`
 - macOS ZIP — artifact name: `fieldnote-macos.zip`
