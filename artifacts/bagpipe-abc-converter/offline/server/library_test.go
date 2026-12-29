@@ -46,22 +46,24 @@ func TestEnsureLibraryRootRejectsSymbolicLink(t *testing.T) {
 	}
 }
 
-func TestLibraryHandlerAllowsNetworkReadAndHostOnlyChanges(t *testing.T) {
+func TestLibraryHandlerIsReadOnlyAndAllowsNetworkRead(t *testing.T) {
 	libraryRoot, err := ensureLibraryRoot(t.TempDir())
 	if err != nil {
 		t.Fatalf("ensureLibraryRoot returned an error: %v", err)
 	}
 	handler := newLibraryHandler(libraryRoot)
 	content := "X:1\nT:Shared tune\nM:4/4\nL:1/8\nK:D\nDEFG|\n"
-
-	remoteUpload := sendLibraryRequest(handler, http.MethodPost, libraryFileURL("remote.abc"), "192.168.1.25:4000", content)
-	if remoteUpload.Code != http.StatusForbidden {
-		t.Fatalf("remote upload status = %d, want %d", remoteUpload.Code, http.StatusForbidden)
+	if err := os.WriteFile(filepath.Join(libraryRoot, "shared.abc"), []byte(content), 0600); err != nil {
+		t.Fatalf("write library score: %v", err)
 	}
 
-	hostUpload := sendLibraryRequest(handler, http.MethodPost, libraryFileURL("shared.abc"), "127.0.0.1:4000", content)
-	if hostUpload.Code != http.StatusCreated {
-		t.Fatalf("host upload status = %d, want %d; body: %s", hostUpload.Code, http.StatusCreated, hostUpload.Body.String())
+	for _, remoteAddr := range []string{"127.0.0.1:4000", "192.168.1.25:4000"} {
+		for _, method := range []string{http.MethodPost, http.MethodDelete} {
+			response := sendLibraryRequest(handler, method, libraryFileURL("shared.abc"), remoteAddr, "ignored")
+			if response.Code != http.StatusMethodNotAllowed {
+				t.Errorf("%s from %s status = %d, want %d", method, remoteAddr, response.Code, http.StatusMethodNotAllowed)
+			}
+		}
 	}
 
 	remoteListing := sendLibraryRequest(handler, http.MethodGet, libraryRoute, "192.168.1.25:4000", "")
@@ -71,9 +73,6 @@ func TestLibraryHandlerAllowsNetworkReadAndHostOnlyChanges(t *testing.T) {
 	var listing libraryListing
 	if err := json.Unmarshal(remoteListing.Body.Bytes(), &listing); err != nil {
 		t.Fatalf("decode library listing: %v", err)
-	}
-	if listing.CanManage {
-		t.Fatal("network client must not be allowed to manage the library")
 	}
 	if len(listing.Files) != 1 || listing.Files[0].Name != "shared.abc" {
 		t.Fatalf("unexpected library listing: %+v", listing.Files)
@@ -87,13 +86,8 @@ func TestLibraryHandlerAllowsNetworkReadAndHostOnlyChanges(t *testing.T) {
 		t.Fatalf("download is missing its filename header: %q", download.Header().Get("Content-Disposition"))
 	}
 
-	remoteDelete := sendLibraryRequest(handler, http.MethodDelete, libraryFileURL("shared.abc"), "192.168.1.25:4000", "")
-	if remoteDelete.Code != http.StatusForbidden {
-		t.Fatalf("remote delete status = %d, want %d", remoteDelete.Code, http.StatusForbidden)
-	}
-	hostDelete := sendLibraryRequest(handler, http.MethodDelete, libraryFileURL("shared.abc"), "127.0.0.1:4000", "")
-	if hostDelete.Code != http.StatusNoContent {
-		t.Fatalf("host delete status = %d, want %d; body: %s", hostDelete.Code, http.StatusNoContent, hostDelete.Body.String())
+	if _, err := os.Stat(filepath.Join(libraryRoot, "shared.abc")); err != nil {
+		t.Fatalf("read-only requests changed the library score: %v", err)
 	}
 }
 

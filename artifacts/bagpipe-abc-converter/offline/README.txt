@@ -30,13 +30,19 @@ server on private networks only. Do not expose it to public networks or configur
 router port forwarding.
 
 The offline app includes an optional shared ABC library. Fieldnote stores its
-files in the library folder beside the site folder. The host computer can add
-and remove .abc files; any device on the same private network can browse and
+files in the library folder beside the site folder. Manage .abc files directly
+in that folder with the host computer's file manager. Fieldnote cannot add or
+remove library files; any device on the same private network can browse and
 download them without pairing. The server exposes only app files and regular
 .abc files inside this dedicated library folder, not other files on the
 computer. Stop the launcher to stop sharing.
 
-Conversion runs in each browser. Only ABC files deliberately added to the
+After adding or removing .abc files directly in the library folder, choose
+Refresh in Fieldnote to update the displayed list. On a tablet or another
+computer, open the Fieldnote local-network address and choose Library to browse,
+open, or download those scores.
+
+Conversion runs in each browser. Only ABC files intentionally placed in the
 shared library are stored on the host and made readable over the local network.
 
 On macOS, Gatekeeper may ask you to confirm the unsigned local server the first

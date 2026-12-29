@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { BookOpen, Download, FileMusic, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { BookOpen, Download, FileMusic, RefreshCw } from 'lucide-react';
 
 const LIBRARY_URL = `${import.meta.env.BASE_URL}__fieldnote/library`;
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 type LibraryFile = {
   name: string;
@@ -13,7 +12,6 @@ type LibraryFile = {
 
 type LibraryResponse = {
   files: LibraryFile[];
-  canManage: boolean;
 };
 
 type AbcLibraryProps = {
@@ -37,12 +35,9 @@ async function responseError(response: Response) {
 
 export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
   const [files, setFiles] = useState<LibraryFile[]>([]);
-  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyName, setBusyName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const loadLibrary = useCallback(async () => {
     setLoading(true);
@@ -50,11 +45,10 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
       const response = await fetch(LIBRARY_URL);
       if (!response.ok) throw new Error(await responseError(response));
       const result = await response.json() as LibraryResponse;
-      if (!Array.isArray(result.files) || typeof result.canManage !== 'boolean') {
+      if (!Array.isArray(result.files)) {
         throw new Error('The library returned an invalid response.');
       }
       setFiles(result.files);
-      setCanManage(result.canManage);
       setError(null);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'The shared library could not be loaded.');
@@ -66,50 +60,6 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
   useEffect(() => {
     void loadLibrary();
   }, [loadLibrary]);
-
-  const onFilesSelected = async (event: ChangeEvent<HTMLInputElement>) => {
-    const chosenFiles = Array.from(event.currentTarget.files ?? []);
-    event.currentTarget.value = '';
-    if (!chosenFiles.length) return;
-
-    setNotice(null);
-    setError(null);
-    setBusyName('__uploading__');
-    let addedCount = 0;
-    const failures: string[] = [];
-
-    for (const file of chosenFiles) {
-      if (!file.name.toLowerCase().endsWith('.abc')) {
-        failures.push(`${file.name}: choose an .abc file.`);
-        continue;
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        failures.push(`${file.name}: ABC files must be 10 MB or smaller.`);
-        continue;
-      }
-      try {
-        const response = await fetch(getFileUrl(file.name), {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-          body: file,
-        });
-        if (!response.ok) {
-          failures.push(`${file.name}: ${await responseError(response)}`);
-          continue;
-        }
-        addedCount += 1;
-      } catch {
-        failures.push(`${file.name}: could not connect to the library.`);
-      }
-    }
-
-    await loadLibrary();
-    setBusyName(null);
-    if (addedCount > 0) {
-      setNotice(`${addedCount} ABC file${addedCount === 1 ? '' : 's'} added to the shared library.`);
-    }
-    if (failures.length > 0) setError(failures.join(' '));
-  };
 
   const openFile = async (file: LibraryFile) => {
     setBusyName(file.name);
@@ -127,23 +77,6 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
     }
   };
 
-  const removeFile = async (file: LibraryFile) => {
-    if (!window.confirm(`Remove “${file.name}” from the shared library?`)) return;
-    setBusyName(file.name);
-    setNotice(null);
-    setError(null);
-    try {
-      const response = await fetch(getFileUrl(file.name), { method: 'DELETE' });
-      if (!response.ok) throw new Error(await responseError(response));
-      setNotice(`${file.name} was removed from the shared library.`);
-      await loadLibrary();
-    } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : 'The ABC file could not be removed.');
-    } finally {
-      setBusyName(null);
-    }
-  };
-
   return (
     <section className="panel library-panel" data-testid="section-abc-library">
       <div className="library-header">
@@ -152,28 +85,6 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
           <p className="library-description">Browse and open ABC scores shared by the computer running Fieldnote.</p>
         </div>
         <div className="library-actions">
-          {canManage && (
-            <>
-              <input
-                ref={inputRef}
-                type="file"
-                accept=".abc,text/plain"
-                multiple
-                hidden
-                onChange={onFilesSelected}
-                data-testid="input-library-files"
-              />
-              <button
-                className="btn btn-primary"
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                disabled={loading || busyName !== null}
-                data-testid="button-add-library-files"
-              >
-                <Plus size={14} /> Add ABC files
-              </button>
-            </>
-          )}
           <button
             className="btn"
             type="button"
@@ -187,20 +98,17 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
       </div>
 
       <div className="library-access-note" data-testid="text-library-access">
-        {canManage
-          ? 'This computer can add and remove files. Any device on this local network can browse and download the library.'
-          : 'Read-only access: any device on this local network can browse and download these files. Pairing is not required.'}
+        Read-only in Fieldnote. Manage .abc files directly in the library folder on the host computer, then choose Refresh. Any device on this local network can browse and download the library.
       </div>
 
       {error && <div className="library-message library-message-error" role="alert" data-testid="status-library-error">{error}</div>}
-      {notice && <div className="library-message library-message-success" role="status" data-testid="status-library-notice">{notice}</div>}
 
       {loading ? (
         <div className="library-empty" data-testid="status-library-loading">Loading the shared library…</div>
       ) : files.length === 0 ? (
         <div className="library-empty" data-testid="empty-abc-library">
           <span className="empty-mark"><FileMusic size={16} /></span>
-          <div>{canManage ? 'No ABC scores yet. Add files from this computer to share them.' : 'No ABC scores have been added to the shared library yet.'}</div>
+          <div>No ABC scores are in the shared library yet. Add .abc files to the library folder on the host computer.</div>
         </div>
       ) : (
         <div className="library-list" data-testid="list-abc-library">
@@ -231,17 +139,6 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
                 >
                   <Download size={13} /> Download
                 </a>
-                {canManage && (
-                  <button
-                    className="btn btn-danger"
-                    type="button"
-                    onClick={() => void removeFile(file)}
-                    disabled={busyName !== null}
-                    data-testid={`button-remove-library-${file.name}`}
-                  >
-                    <Trash2 size={13} /> Remove
-                  </button>
-                )}
               </div>
             </div>
           ))}

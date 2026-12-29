@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const fixtures = [
@@ -15,6 +16,8 @@ const practiceScore = [
   'K:C',
   'CDEF|GABc|',
 ].join('\n');
+const libraryFolder = fileURLToPath(new URL('../../../generated-artifacts/fieldnote-offline/library/', import.meta.url));
+const libraryScorePath = fileURLToPath(new URL('../../../generated-artifacts/fieldnote-offline/library/Shared rehearsal.abc', import.meta.url));
 
 function isLoopback(hostname: string): boolean {
   return (
@@ -30,6 +33,8 @@ test('generated offline site converts BMW and BWW without external requests', as
   page,
 }) => {
   const externalRequests: string[] = [];
+  await mkdir(libraryFolder, { recursive: true });
+  await writeFile(libraryScorePath, practiceScore);
   await context.route('**/*', async (route) => {
     const requestUrl = route.request().url();
     const hostname = new URL(requestUrl).hostname;
@@ -76,12 +81,8 @@ test('generated offline site converts BMW and BWW without external requests', as
 
     await page.getByTestId('button-mode-library').click();
     await expect(page.getByTestId('section-abc-library')).toBeVisible();
-    await expect(page.getByTestId('text-library-access')).toContainText('This computer can add and remove');
-    await page.getByTestId('input-library-files').setInputFiles({
-      name: 'Shared rehearsal.abc',
-      mimeType: 'text/plain',
-      buffer: Buffer.from(practiceScore),
-    });
+    await expect(page.getByTestId('text-library-access')).toContainText('Read-only in Fieldnote');
+    await expect(page.getByTestId('button-add-library-files')).toHaveCount(0);
     const libraryRow = page.getByTestId('row-library-Shared rehearsal.abc');
     await expect(libraryRow).toBeVisible();
     await page.screenshot({
@@ -96,6 +97,14 @@ test('generated offline site converts BMW and BWW without external requests', as
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.getByTestId('link-download-library-Shared rehearsal.abc'))
       .toHaveAttribute('download', 'Shared rehearsal.abc');
+    const mutationStatuses = await page.evaluate(async () => {
+      const url = '/__fieldnote/library/file?name=Shared%20rehearsal.abc';
+      const upload = await fetch(url, { method: 'POST', body: 'replacement' });
+      const remove = await fetch(url, { method: 'DELETE' });
+      return [upload.status, remove.status];
+    });
+    expect(mutationStatuses).toEqual([405, 405]);
+    await expect(page.getByTestId('button-remove-library-Shared rehearsal.abc')).toHaveCount(0);
     const directFolderRequest = await page.evaluate(async () => {
       const response = await fetch('/library/Shared%20rehearsal.abc');
       return response.status;
@@ -104,9 +113,7 @@ test('generated offline site converts BMW and BWW without external requests', as
     await page.getByTestId('button-open-library-Shared rehearsal.abc').click();
     await expect(page.getByTestId('input-abc-notation')).toHaveValue(practiceScore);
     await page.getByTestId('button-mode-library').click();
-    await expect(page.getByTestId('button-remove-library-Shared rehearsal.abc')).toBeVisible();
-    await page.getByTestId('button-remove-library-Shared rehearsal.abc').click();
-    await expect(libraryRow).toHaveCount(0);
+    await expect(libraryRow).toBeVisible();
     await page.getByTestId('button-mode-view').click();
 
     await page.getByTestId('button-mode-convert').click();
@@ -170,9 +177,13 @@ test('generated offline site converts BMW and BWW without external requests', as
     await page.getByTestId('button-mode-convert').click();
     await expect(results).toBeVisible();
   } finally {
-    expect(
-      externalRequests,
-      `External requests were blocked:\n${externalRequests.join('\n') || '(none)'}`,
-    ).toEqual([]);
+    try {
+      expect(
+        externalRequests,
+        `External requests were blocked:\n${externalRequests.join('\n') || '(none)'}`,
+      ).toEqual([]);
+    } finally {
+      await rm(libraryScorePath, { force: true });
+    }
   }
 });

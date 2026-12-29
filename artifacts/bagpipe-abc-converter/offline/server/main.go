@@ -181,9 +181,7 @@ func isLocalNetworkIP(ip net.IP) bool {
 
 func localFiles(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		isLibraryMutation := r.URL.Path == "/__fieldnote/library/file" &&
-			(r.Method == http.MethodPost || r.Method == http.MethodDelete)
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && !isLibraryMutation {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.Error(w, "Only GET and HEAD requests are supported.", http.StatusMethodNotAllowed)
 			return
 		}
