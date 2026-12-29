@@ -11,13 +11,13 @@ on:
         options:
           - test
           - release
-  push:
-    paths:
-      - ".github/workflows/package-offline-converter.yaml"
-      - "artifacts/bagpipe-abc-converter/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+  # push:
+  #   paths:
+  #     - ".github/workflows/package-offline-converter.yaml"
+  #     - "artifacts/bagpipe-abc-converter/**"
+  #     - "package.json"
+  #     - "pnpm-lock.yaml"
+  #     - "pnpm-workspace.yaml"
 
 permissions:
   contents: read
