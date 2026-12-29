@@ -11,7 +11,11 @@ on:
       - "pnpm-workspace.yaml"
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: fieldnote-numbered-release
+  cancel-in-progress: false
 
 jobs:
   package:
@@ -44,6 +48,41 @@ jobs:
 
       - name: Build offline packages
         run: pnpm --filter @workspace/bagpipe-abc-converter run package:offline
+
+      - name: Calculate the next release number
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          latest="$(
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" --jq '.[].ref' \
+              | sed -nE 's#^refs/tags/v([0-9]+)$#\1#p' \
+              | sort -n \
+              | tail -n 1
+          )"
+          version=$(( ${latest:-0} + 1 ))
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          echo "Next Fieldnote release: v${version}"
+
+      - name: Create platform ZIP files
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          cd generated-artifacts
+          zip -qr "fieldnote-${RELEASE_TAG}-windows.zip" fieldnote-windows/
+          zip -qr "fieldnote-${RELEASE_TAG}-macos.zip" fieldnote-macos/
+
+      - name: Publish numbered GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            "generated-artifacts/fieldnote-${RELEASE_TAG}-windows.zip" \
+            "generated-artifacts/fieldnote-${RELEASE_TAG}-macos.zip" \
+            --title "Fieldnote ${RELEASE_TAG}" \
+            --generate-notes
 
       - name: Upload Fieldnote Windows package
         uses: actions/upload-artifact@v4
