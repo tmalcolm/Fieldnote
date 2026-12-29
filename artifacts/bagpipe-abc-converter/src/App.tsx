@@ -519,9 +519,7 @@ function Home() {
           <a
             className="help-button"
             href={`${import.meta.env.BASE_URL}help.html`}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Open Fieldnote help in a new tab"
+            aria-label="Open Fieldnote help"
             data-testid="link-help"
           >
             <CircleHelp size={15} />

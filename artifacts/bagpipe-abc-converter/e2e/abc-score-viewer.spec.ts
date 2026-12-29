@@ -29,7 +29,7 @@ test('licenses link opens notices without the removed heading', async ({ page })
   await expect(notices.locator('body')).not.toContainText('Conversion engine attribution');
 });
 
-test('help button opens the standalone usage guide', async ({ page }) => {
+test('help button opens the standalone usage guide in the same tab', async ({ page }) => {
   await page.goto('/');
   const helpLink = page.getByTestId('link-help');
   await expect(helpLink).toBeVisible();
@@ -43,15 +43,14 @@ test('help button opens the standalone usage guide', async ({ page }) => {
   expect(desktopPositions[1]).not.toBeNull();
   expect(desktopPositions[1]!.x).toBeGreaterThan(desktopPositions[0]!.x + desktopPositions[0]!.width);
 
-  const popupPromise = page.waitForEvent('popup');
   await helpLink.click();
-  const helpPage = await popupPromise;
-  await expect(helpPage).toHaveTitle('Fieldnote Help');
-  await expect(helpPage.getByRole('heading', { name: 'Using Fieldnote' })).toBeVisible();
-  await expect(helpPage.getByRole('heading', { name: 'View and practise a score' })).toBeVisible();
-  await expect(helpPage.getByRole('heading', { name: 'Convert scores' })).toBeVisible();
-  await expect(helpPage.getByRole('heading', { name: 'Connect a tablet over your local network' })).toBeVisible();
-  await expect(helpPage.getByText('Files, privacy, and offline use')).toBeVisible();
+  await expect(page).toHaveURL(/help\.html$/);
+  await expect(page).toHaveTitle('Fieldnote Help');
+  await expect(page.getByRole('heading', { name: 'Using Fieldnote' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'View and practise a score' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Convert scores' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect a tablet over your local network' })).toBeVisible();
+  await expect(page.getByText('Files, privacy, and offline use')).toBeVisible();
 });
 
 test('ABC notation renders live and metronome controls work from 20 to 280 BPM', async ({
