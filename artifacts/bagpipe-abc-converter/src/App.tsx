@@ -522,7 +522,7 @@ function Home() {
             </label>
             <label className={`choice ${format === 'collection' ? 'selected' : ''}`} data-testid="choice-collection">
               <input type="radio" name="output-format" checked={format === 'collection'} onChange={() => setFormat('collection')} data-testid="radio-collection" />
-              <span className="choice-copy"><span className="choice-name">One ABC collection</span><span className="choice-desc">All converted tunes together in one multi-tune ABC file.</span></span><FileCode2 size={16} color="#678074" />
+              <span className="choice-copy"><span className="choice-name">One ABC collection</span><span className="choice-desc">All converted tunes together in one ABC tunebook.</span></span><FileCode2 size={16} color="#678074" />
             </label>
             <button className="btn btn-primary convert-cta" onClick={runConversion} disabled={!sources.length || busy} data-testid="button-convert">{busy ? <><LoaderCircle size={15} className="spin" /> Converting tunes…</> : <><Music2 size={15} /> Convert to ABC <ArrowDownToLine size={14} /></>}</button>
             {busy && <div className="progress-wrap" data-testid="status-conversion-progress"><div className="progress-meta"><span>Reading source scores</span><span>{progress.done} / {progress.total}</span></div><div className="progress-track"><span style={{ width: `${progress.total ? progress.done / progress.total * 100 : 0}%` }} /></div></div>}
