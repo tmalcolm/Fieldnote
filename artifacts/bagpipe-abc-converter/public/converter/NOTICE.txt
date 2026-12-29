@@ -1,3 +1,6 @@
+Fieldnote original code is licensed under the GNU GPL version 3 or later, in aligmnment with bww2abc.js licensing.
+Other portions of Fieldnote are licensed as follows:
+
 The bww_abc Python modules in this directory are from the bww-abc project:
 https://github.com/eeferg/bww-abc
 
