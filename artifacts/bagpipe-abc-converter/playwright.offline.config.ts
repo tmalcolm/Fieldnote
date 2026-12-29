@@ -20,7 +20,7 @@ export default defineConfig({
   },
   webServer: {
     command:
-      'pnpm run package:offline && node scripts/serve-offline-test-site.mjs',
+      'pnpm run package:offline && cd offline/server && go run . --root ../../../../generated-artifacts/fieldnote-offline/site --port 26109',
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -13,12 +14,20 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strconv"
 	"time"
 )
+
+type connectionInfo struct {
+	LocalURL    string   `json:"localUrl"`
+	NetworkURLs []string `json:"networkUrls"`
+}
 
 func main() {
 	rootFlag := flag.String("root", ".", "folder containing the offline site")
 	openBrowserFlag := flag.Bool("open-browser", false, "open the app in the default browser")
+	portFlag := flag.Int("port", 0, "TCP port to listen on; 0 chooses an available port")
 	flag.Parse()
 
 	root, err := filepath.Abs(*rootFlag)
@@ -33,15 +42,23 @@ func main() {
 	_ = mime.AddExtensionType(".mjs", "text/javascript; charset=utf-8")
 	_ = mime.AddExtensionType(".py", "text/plain; charset=utf-8")
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", strconv.Itoa(*portFlag)))
 	if err != nil {
 		log.Fatalf("Could not start the local server: %v", err)
 	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	info := getConnectionInfo(port)
 
 	mux := http.NewServeMux()
-	mux.Handle("/", localFiles(http.FileServer(http.Dir(root))))
+	mux.HandleFunc("/__fieldnote/network", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if err := json.NewEncoder(w).Encode(info); err != nil {
+			log.Printf("Could not send connection details: %v", err)
+		}
+	})
+	mux.Handle("/", http.FileServer(http.Dir(root)))
 	server := &http.Server{
-		Handler:           mux,
+		Handler:           localNetworkOnly(localFiles(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -50,9 +67,18 @@ func main() {
 		serverErrors <- server.Serve(listener)
 	}()
 
-	appURL := "http://" + listener.Addr().String() + "/"
-	fmt.Printf("Fieldnote is available at %s\n", appURL)
-	fmt.Println("This server listens only on this computer. Press Ctrl+C to stop it.")
+	appURL := info.LocalURL
+	fmt.Printf("Fieldnote is available on this computer at %s\n", appURL)
+	if len(info.NetworkURLs) > 0 {
+		fmt.Println("Connect another device on the same local network:")
+		for _, networkURL := range info.NetworkURLs {
+			fmt.Printf("  %s\n", networkURL)
+		}
+	} else {
+		fmt.Println("No private IPv4 network address was found. Check that Wi-Fi or Ethernet is connected.")
+	}
+	fmt.Println("Use a trusted private network only. Do not expose this server to the public internet.")
+	fmt.Println("Press Ctrl+C to stop the server.")
 
 	if *openBrowserFlag {
 		if err := openBrowser(appURL); err != nil {
@@ -77,6 +103,65 @@ func main() {
 	if err := server.Shutdown(ctx); err != nil {
 		log.Printf("The local server did not shut down cleanly: %v", err)
 	}
+}
+
+func getConnectionInfo(port int) connectionInfo {
+	info := connectionInfo{
+		LocalURL: fmt.Sprintf("http://127.0.0.1:%d/", port),
+	}
+	for _, address := range privateIPv4Addresses() {
+		info.NetworkURLs = append(info.NetworkURLs, fmt.Sprintf("http://%s:%d/", address, port))
+	}
+	return info
+}
+
+func privateIPv4Addresses() []string {
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+
+	unique := make(map[string]struct{})
+	for _, address := range addresses {
+		var ip net.IP
+		switch value := address.(type) {
+		case *net.IPNet:
+			ip = value.IP
+		case *net.IPAddr:
+			ip = value.IP
+		}
+		ip = ip.To4()
+		if ip == nil || (!ip.IsPrivate() && !ip.IsLinkLocalUnicast()) {
+			continue
+		}
+		unique[ip.String()] = struct{}{}
+	}
+
+	result := make([]string, 0, len(unique))
+	for address := range unique {
+		result = append(result, address)
+	}
+	sort.Strings(result)
+	return result
+}
+
+func localNetworkOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		ip := net.ParseIP(host)
+		if err != nil || ip == nil || !isLocalNetworkIP(ip) {
+			http.Error(w, "This server accepts connections only from this computer or a local network.", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isLocalNetworkIP(ip net.IP) bool {
+	if ipv4 := ip.To4(); ipv4 != nil {
+		ip = ipv4
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
 }
 
 func localFiles(next http.Handler) http.Handler {

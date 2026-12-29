@@ -9,7 +9,7 @@ import NotFound from '@/pages/not-found';
 import { convertSources, consolidateTunes, downloadCollection, downloadSeparateZip, type ConvertedTune, type SourceFile } from '@/lib/conversion';
 import { getBarAnchoredBeatTimes } from '@/lib/beat-grid';
 import { splitAbcTunebook } from '@/lib/abc-tunebook';
-import { Activity, AlertTriangle, ArrowDownToLine, AudioLines, Check, CheckCheck, ChevronDown, CircleHelp, FileAudio2, FileCode2, FolderOpen, FolderTree, HardDrive, LoaderCircle, LockKeyhole, Music2, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownToLine, AudioLines, Check, CheckCheck, ChevronDown, CircleHelp, FileAudio2, FileCode2, FolderOpen, FolderTree, HardDrive, LoaderCircle, LockKeyhole, Music2, Plus, ShieldCheck, Trash2, Upload, Wifi, X } from 'lucide-react';
 import {
   Route,
   Switch,
@@ -20,6 +20,12 @@ import {
 const queryClient = new QueryClient();
 
 const DEFAULT_BPM = 120;
+const IS_OFFLINE_BUILD = import.meta.env.MODE === 'offline';
+
+type EmbeddedServerInfo = {
+  localUrl: string;
+  networkUrls: string[];
+};
 
 function getDisplayedScoreBpm(visualObject: AbcJs.TuneObject) {
   const bpm = visualObject.metaText.tempo?.bpm;
@@ -61,6 +67,8 @@ function Home() {
   const [bpm, setBpm] = useState(DEFAULT_BPM);
   const [playbackState, setPlaybackState] = useState<'stopped' | 'playing' | 'paused'>('stopped');
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [embeddedServerInfo, setEmbeddedServerInfo] = useState<EmbeddedServerInfo | null>(null);
+  const [embeddedServerError, setEmbeddedServerError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const directoryInput = useRef<HTMLInputElement>(null);
   const scoreContainerRef = useRef<HTMLDivElement>(null);
@@ -81,6 +89,34 @@ function Home() {
   useEffect(() => {
     setSelectedAbcTuneIndex((current) => Math.min(current, Math.max(0, abcTunebook.length - 1)));
   }, [abcTunebook.length]);
+
+  useEffect(() => {
+    if (!IS_OFFLINE_BUILD) return;
+    let active = true;
+
+    const loadEmbeddedServerInfo = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.BASE_URL}__fieldnote/network`);
+        if (!response.ok) throw new Error('Server connection details are unavailable.');
+        const info = await response.json() as EmbeddedServerInfo;
+        if (
+          typeof info.localUrl !== 'string'
+          || !Array.isArray(info.networkUrls)
+          || !info.networkUrls.every((url) => typeof url === 'string')
+        ) {
+          throw new Error('Server connection details are invalid.');
+        }
+        if (active) setEmbeddedServerInfo(info);
+      } catch {
+        if (active) setEmbeddedServerError(true);
+      }
+    };
+
+    void loadEmbeddedServerInfo();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const updatePlaybackState = (nextState: 'stopped' | 'playing' | 'paused') => {
     playbackStateRef.current = nextState;
@@ -583,7 +619,31 @@ function Home() {
             renderError={renderError}
           />
         )}
-        <div className="footer"><span><CircleHelp size={13} /> BMW / BWW in · ABC out</span><span><ShieldCheck size={13} /> Scores stay local · engine loads on first use · No .pio</span><a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Licenses &amp; notices</a></div>
+        <div className={`footer${IS_OFFLINE_BUILD ? ' footer--offline' : ''}`}>
+          <span><CircleHelp size={13} /> BMW / BWW in · ABC out</span>
+          <span><ShieldCheck size={13} /> Scores stay local · {IS_OFFLINE_BUILD ? 'offline engine included' : 'engine loads on first use'} · No .pio</span>
+          <a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Licenses &amp; notices</a>
+          {IS_OFFLINE_BUILD && (
+            <div className="footer-server" data-testid="text-server-url" aria-live="polite">
+              <span className="footer-server-label"><Wifi size={13} /> Embedded web server:</span>
+              {embeddedServerInfo ? (
+                <>
+                  <a href={embeddedServerInfo.localUrl} data-testid="link-local-server">This computer: {embeddedServerInfo.localUrl}</a>
+                  {embeddedServerInfo.networkUrls.map((url, index) => (
+                    <a href={url} key={url} data-testid={`link-network-server-${index}`}>
+                      Local network: {url}
+                    </a>
+                  ))}
+                  {embeddedServerInfo.networkUrls.length === 0 && (
+                    <span>No local IPv4 address found. Connect to Wi-Fi or Ethernet and restart the launcher.</span>
+                  )}
+                </>
+              ) : (
+                <span>{embeddedServerError ? 'Server address unavailable. Keep the launcher running and refresh.' : 'Finding server addresses…'}</span>
+              )}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

@@ -51,6 +51,25 @@ test('generated offline site converts BMW and BWW without external requests', as
     await page.goto('/');
     await expect(page.getByTestId('text-brand')).toContainText('Fieldnote');
     await expect(page.getByTestId('section-abc-score-viewer')).toBeVisible();
+    const connectionInfo = await page.evaluate(async () => {
+      const response = await fetch('/__fieldnote/network');
+      return { status: response.status, body: await response.json() };
+    });
+    expect(connectionInfo.status).toBe(200);
+    expect(connectionInfo.body.localUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    expect(Array.isArray(connectionInfo.body.networkUrls)).toBe(true);
+    await expect(page.locator('.footer')).toContainText('offline engine included');
+    await expect(page.getByTestId('text-server-url')).toBeVisible();
+    await expect(page.getByTestId('link-local-server')).toHaveAttribute(
+      'href',
+      connectionInfo.body.localUrl,
+    );
+    await expect(page.locator('[data-testid^="link-network-server-"]'))
+      .toHaveCount(connectionInfo.body.networkUrls.length);
+    await page.screenshot({
+      path: test.info().outputPath('offline-server-footer.png'),
+      fullPage: true,
+    });
     await page.getByTestId('button-mode-convert').click();
     await page.getByTestId('input-source-files').setInputFiles(fixtures);
     await expect(page.getByTestId('text-file-count')).toHaveText('2 FILES');

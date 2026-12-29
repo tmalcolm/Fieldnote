@@ -547,6 +547,11 @@ button:disabled { cursor: not-allowed; }
 .notice [data-testid="button-retry-conversion"] {margin-left:auto;flex-shrink:0;}
 .footer { margin-top:26px;display:flex;justify-content:space-between;gap:16px;color:#8b8d84;font:10px var(--app-font-mono); }
 .footer span {display:flex;align-items:center;gap:7px;}
+.footer--offline { flex-wrap:wrap; }
+.footer-server { display:flex;flex:0 0 100%;align-items:center;flex-wrap:wrap;gap:7px 14px;padding-top:9px;border-top:1px solid #e8e5dc;line-height:1.6; }
+.footer-server-label { color:#68796e;white-space:nowrap; }
+.footer-server a { color:#3f7868;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px; }
+.footer-server > span:not(.footer-server-label) { color:#777f76; }
 .spin {animation:spin 1s linear infinite;}
 @keyframes spin {to{transform:rotate(360deg)}}
 @media (max-width:850px) { .workbench{grid-template-columns:1fr}.action-panel{position:static} }

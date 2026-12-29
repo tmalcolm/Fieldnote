@@ -50,6 +50,7 @@ test('help button opens the standalone usage guide', async ({ page }) => {
   await expect(helpPage.getByRole('heading', { name: 'Using Fieldnote' })).toBeVisible();
   await expect(helpPage.getByRole('heading', { name: 'View and practise a score' })).toBeVisible();
   await expect(helpPage.getByRole('heading', { name: 'Convert scores' })).toBeVisible();
+  await expect(helpPage.getByRole('heading', { name: 'Connect a tablet over your local network' })).toBeVisible();
   await expect(helpPage.getByText('Files, privacy, and offline use')).toBeVisible();
 });
 
