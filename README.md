@@ -7,21 +7,15 @@ upload them.
 ## Download the offline app
 
 The [Fieldnote offline packaging workflow](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yaml)
-creates separate Windows and macOS ZIP artifacts. Open its latest successful
-run and download the matching artifact:
+creates separate Windows and macOS ZIP artifacts. Open the [releases page](https://github.com/tmalcolm/Fieldnote/releases) and download the latest ZIP package: 
 
-- [Windows x64 ZIP](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yaml) — artifact name: `fieldnote-windows`
-- [macOS ZIP](https://github.com/tmalcolm/Fieldnote/actions/workflows/package-offline-converter.yaml) — artifact name: `fieldnote-macos`
-
-GitHub attaches these ZIPs to individual workflow runs, so the links open the
-workflow page rather than pointing to a permanent, run-specific file URL. The
-workflow runs after relevant pushes or can be started manually from GitHub's
-Actions tab.
+- Windows x64 ZIP — artifact name: `fieldnote-windows.zip`
+- macOS ZIP — artifact name: `fieldnote-macos.zip`
 
 ## Run the downloaded app
 
 1. Download the Windows or macOS artifact and extract it.
-2. On Windows, double-click `launch-windows.bat`.
+2. On Windows, double-click `launch-windows.bat`. If Smart App blocks it, right click the file, select Properties, on the General tab check Unblock in the Security section at the bottom of the tab.
 3. On macOS, double-click `launch-macos.command`. If macOS blocks it, control-click
    the file, choose **Open**, and confirm.
 4. Keep the command window open while using the app. Press Ctrl+C there to stop it.
