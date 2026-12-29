@@ -43,3 +43,17 @@ mtime_ms = 1798572734391
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:208665ef-689a-42e9-bf0d-1e7a1ab3e59f/3b669811-b8fc-4eff-9324-237413ea6e7c/f587fd01-9c54-4b07-83b0-6526d4a870dd"
 storage_version_token = "1798572812289001"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "oTPKmf9u58OfWUzWxgdzn"
+uri = "file://artifacts/bagpipe-abc-converter/test-results/offline-network-generated--719c4-W-without-external-requests/offline-library-view.png"
+type = "image"
+title = "Read-only library screen"
+description = "Latest offline browser test showing the Library tab with Open, Download, and Refresh, and no Add or Remove controls."
+logical_id = "8d13add2-7c0e-43a0-b7d5-0d0a724dadfa"
+content_hash = "sha256:ea39ca3e856ef0db2a3c8ba076bbb42279b0fbcc24243ae599042d063445bd6a"
+size = 43547
+mtime_ms = 1798572738896
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:208665ef-689a-42e9-bf0d-1e7a1ab3e59f/8d13add2-7c0e-43a0-b7d5-0d0a724dadfa/4758fa11-a8fd-4904-976f-6b49339e1eaa"
+storage_version_token = "1798573129412419"
+content_type = "image/png"
