@@ -2,6 +2,15 @@ name: Package Fieldnote offline app
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: Choose whether to test or publish a release
+        required: true
+        type: choice
+        default: test
+        options:
+          - test
+          - release
   push:
     paths:
       - ".github/workflows/package-offline-converter.yaml"
@@ -11,11 +20,7 @@ on:
       - "pnpm-workspace.yaml"
 
 permissions:
-  contents: write
-
-concurrency:
-  group: fieldnote-numbered-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   package:
@@ -49,6 +54,43 @@ jobs:
       - name: Build offline packages
         run: pnpm --filter @workspace/bagpipe-abc-converter run package:offline
 
+      - name: Upload Fieldnote Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fieldnote-windows
+          path: generated-artifacts/fieldnote-windows/
+          if-no-files-found: error
+
+      - name: Upload Fieldnote macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fieldnote-macos
+          path: generated-artifacts/fieldnote-macos/
+          if-no-files-found: error
+
+  release:
+    name: Publish numbered Fieldnote release
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type == 'release' }}
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: fieldnote-numbered-release
+      cancel-in-progress: false
+    steps:
+      - name: Download Fieldnote Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: fieldnote-windows
+          path: generated-artifacts/fieldnote-windows/
+
+      - name: Download Fieldnote macOS package
+        uses: actions/download-artifact@v4
+        with:
+          name: fieldnote-macos
+          path: generated-artifacts/fieldnote-macos/
+
       - name: Calculate the next release number
         id: version
         env:
@@ -81,19 +123,6 @@ jobs:
           gh release create "$RELEASE_TAG" \
             "generated-artifacts/fieldnote-${RELEASE_TAG}-windows.zip" \
             "generated-artifacts/fieldnote-${RELEASE_TAG}-macos.zip" \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Fieldnote ${RELEASE_TAG}" \
             --generate-notes
-
-      - name: Upload Fieldnote Windows package
-        uses: actions/upload-artifact@v4
-        with:
-          name: fieldnote-windows
-          path: generated-artifacts/fieldnote-windows/
-          if-no-files-found: error
-
-      - name: Upload Fieldnote macOS package
-        uses: actions/upload-artifact@v4
-        with:
-          name: fieldnote-macos
-          path: generated-artifacts/fieldnote-macos/
-          if-no-files-found: error
