@@ -50,6 +50,7 @@ test('help button opens the standalone usage guide in the same tab', async ({ pa
   await expect(page.getByRole('heading', { name: 'View and practise a score' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Convert scores' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Connect a tablet over your local network' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Share ABC scores from the local library' })).toBeVisible();
   await expect(page.getByText('Files, privacy, and offline use')).toBeVisible();
 });
 

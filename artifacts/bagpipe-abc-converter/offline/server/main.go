@@ -56,6 +56,18 @@ func main() {
 			log.Printf("Could not send connection details: %v", err)
 		}
 	})
+	libraryRoot, libraryErr := ensureLibraryRoot(filepath.Dir(root))
+	var library http.Handler
+	if libraryErr != nil {
+		log.Printf("The shared ABC library is unavailable: %v", libraryErr)
+		library = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "The shared ABC library is unavailable on this computer.", http.StatusServiceUnavailable)
+		})
+	} else {
+		library = newLibraryHandler(libraryRoot)
+	}
+	mux.Handle("/__fieldnote/library", library)
+	mux.Handle("/__fieldnote/library/", library)
 	mux.Handle("/", http.FileServer(http.Dir(root)))
 	server := &http.Server{
 		Handler:           localNetworkOnly(localFiles(mux)),
@@ -76,6 +88,9 @@ func main() {
 		}
 	} else {
 		fmt.Println("No private IPv4 network address was found. Check that Wi-Fi or Ethernet is connected.")
+	}
+	if libraryErr == nil {
+		fmt.Printf("Shared ABC library folder: %s\n", libraryRoot)
 	}
 	fmt.Println("Use a trusted private network only. Do not expose this server to the public internet.")
 	fmt.Println("Press Ctrl+C to stop the server.")
@@ -166,7 +181,9 @@ func isLocalNetworkIP(ip net.IP) bool {
 
 func localFiles(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		isLibraryMutation := r.URL.Path == "/__fieldnote/library/file" &&
+			(r.Method == http.MethodPost || r.Method == http.MethodDelete)
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !isLibraryMutation {
 			http.Error(w, "Only GET and HEAD requests are supported.", http.StatusMethodNotAllowed)
 			return
 		}

@@ -32,8 +32,9 @@ The converter does not use the API server or database.
 
 ## Architecture decisions
 
-- Keep selected source files in the browser; no score content is uploaded or persisted.
+- Keep selected conversion source files in the browser; they are not uploaded or persisted by conversion.
 - The hosted app loads Pyodide from its CDN on first conversion; the downloadable offline bundle includes the runtime and loads it locally.
+- The offline embedded server stores intentionally shared `.abc` scores in a `library/` folder beside `site/`. It lists and serves only regular `.abc` files from that folder; private-network devices can read without pairing, while add/remove requests are limited to loopback.
 - Separate outputs download as a ZIP so the selected directory structure is preserved.
 - Duplicate detection compares normalized music and meter/key, not filenames or tune metadata; the first matching score is kept.
 - Conversion supports only `.bmw` and `.bww` to ABC. Reverse conversion and `.pio` are out of scope.

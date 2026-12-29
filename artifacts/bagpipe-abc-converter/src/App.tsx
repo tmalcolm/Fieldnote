@@ -2,6 +2,7 @@ import type * as AbcJs from 'abcjs';
 import { type ChangeEvent, type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { AbcLibrary } from '@/components/AbcLibrary';
 import { AbcScoreViewer } from '@/components/AbcScoreViewer';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -53,7 +54,7 @@ function getQuarterNoteBpm(visualObject: AbcJs.TuneObject, displayedBpm: number)
 }
 
 function Home() {
-  const [mode, setMode] = useState<'view' | 'convert'>('view');
+  const [mode, setMode] = useState<'view' | 'convert' | 'library'>('view');
   const [sources, setSources] = useState<SourceFile[]>([]);
   const [tunes, setTunes] = useState<ConvertedTune[]>([]);
   const [busy, setBusy] = useState(false);
@@ -85,6 +86,8 @@ function Home() {
   const abcTunebook = useMemo(() => splitAbcTunebook(abcText), [abcText]);
   const activeAbcTune = abcTunebook[selectedAbcTuneIndex] ?? abcTunebook[0];
   const successfulCount = tunes.filter((tune) => !tune.error && tune.abc.trim()).length;
+  const embeddedNetworkUrls = embeddedServerInfo?.networkUrls ?? [];
+  const selectedNetworkUrl = embeddedNetworkUrls[embeddedNetworkUrls.length - 1];
 
   useEffect(() => {
     setSelectedAbcTuneIndex((current) => Math.min(current, Math.max(0, abcTunebook.length - 1)));
@@ -515,6 +518,17 @@ function Home() {
           <div className="mode-switch" role="group" aria-label="Choose a tool">
             <button className={`mode-button${mode === 'view' ? ' active' : ''}`} type="button" aria-pressed={mode === 'view'} onClick={() => setMode('view')} data-testid="button-mode-view">View</button>
             <button className={`mode-button${mode === 'convert' ? ' active' : ''}`} type="button" aria-pressed={mode === 'convert'} onClick={() => setMode('convert')} data-testid="button-mode-convert">Convert</button>
+            {IS_OFFLINE_BUILD && (
+              <button
+                className={`mode-button${mode === 'library' ? ' active' : ''}`}
+                type="button"
+                aria-pressed={mode === 'library'}
+                onClick={() => setMode('library')}
+                data-testid="button-mode-library"
+              >
+                Library
+              </button>
+            )}
           </div>
           <a
             className="help-button"
@@ -598,6 +612,8 @@ function Home() {
           ))}
         </section>}
           </>
+        ) : mode === 'library' ? (
+          <AbcLibrary onOpenFile={(_name, content) => { openAbcFile(content); setMode('view'); }} />
         ) : (
           <AbcScoreViewer
             abcText={abcText}
@@ -624,15 +640,15 @@ function Home() {
             <div className="footer-server" data-testid="text-server-url" aria-live="polite">
               <span className="footer-server-label"><Wifi size={13} /> Embedded web server:</span>
               {embeddedServerInfo ? (
-                embeddedServerInfo.networkUrls.length > 0 ? (
+                selectedNetworkUrl ? (
                   <a
-                    href={embeddedServerInfo.networkUrls[embeddedServerInfo.networkUrls.length - 1]}
+                    href={selectedNetworkUrl}
                     data-testid="link-network-server"
                   >
-                    Local network: {embeddedServerInfo.networkUrls[embeddedServerInfo.networkUrls.length - 1]}
+                    Local network: {selectedNetworkUrl}
                   </a>
                 ) : (
-                    <span>No local IPv4 address found. Connect to Wi-Fi or Ethernet and restart the launcher.</span>
+                  <span>No local IPv4 address found. Connect to Wi-Fi or Ethernet and restart the launcher.</span>
                 )
               ) : (
                 <span>{embeddedServerError ? 'Server address unavailable. Keep the launcher running and refresh.' : 'Finding server addresses…'}</span>

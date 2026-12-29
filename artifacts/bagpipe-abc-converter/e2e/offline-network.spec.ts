@@ -48,6 +48,7 @@ test('generated offline site converts BMW and BWW without external requests', as
   });
 
   try {
+    page.on('dialog', (dialog) => dialog.accept());
     await page.goto('/');
     await expect(page.getByTestId('text-brand')).toContainText('Fieldnote');
     await expect(page.getByTestId('section-abc-score-viewer')).toBeVisible();
@@ -72,6 +73,42 @@ test('generated offline site converts BMW and BWW without external requests', as
       path: test.info().outputPath('offline-server-footer.png'),
       fullPage: true,
     });
+
+    await page.getByTestId('button-mode-library').click();
+    await expect(page.getByTestId('section-abc-library')).toBeVisible();
+    await expect(page.getByTestId('text-library-access')).toContainText('This computer can add and remove');
+    await page.getByTestId('input-library-files').setInputFiles({
+      name: 'Shared rehearsal.abc',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(practiceScore),
+    });
+    const libraryRow = page.getByTestId('row-library-Shared rehearsal.abc');
+    await expect(libraryRow).toBeVisible();
+    await page.screenshot({
+      path: test.info().outputPath('offline-library-view.png'),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 402, height: 874 });
+    await page.screenshot({
+      path: test.info().outputPath('offline-library-mobile.png'),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.getByTestId('link-download-library-Shared rehearsal.abc'))
+      .toHaveAttribute('download', 'Shared rehearsal.abc');
+    const directFolderRequest = await page.evaluate(async () => {
+      const response = await fetch('/library/Shared%20rehearsal.abc');
+      return response.status;
+    });
+    expect(directFolderRequest).toBe(404);
+    await page.getByTestId('button-open-library-Shared rehearsal.abc').click();
+    await expect(page.getByTestId('input-abc-notation')).toHaveValue(practiceScore);
+    await page.getByTestId('button-mode-library').click();
+    await expect(page.getByTestId('button-remove-library-Shared rehearsal.abc')).toBeVisible();
+    await page.getByTestId('button-remove-library-Shared rehearsal.abc').click();
+    await expect(libraryRow).toHaveCount(0);
+    await page.getByTestId('button-mode-view').click();
+
     await page.getByTestId('button-mode-convert').click();
     await page.getByTestId('input-source-files').setInputFiles(fixtures);
     await expect(page.getByTestId('text-file-count')).toHaveText('2 FILES');

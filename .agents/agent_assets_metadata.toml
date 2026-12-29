@@ -29,3 +29,17 @@ mtime_ms = 1798327615533
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:208665ef-689a-42e9-bf0d-1e7a1ab3e59f/54002dd4-ffd8-437c-aec7-541a76590729/c940cdbd-5b11-46c5-9775-f78d430da777"
 storage_version_token = "1798331370481141"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "gh-40DcgcrjYnwO__NVWs"
+uri = "file://generated-artifacts/fieldnote-offline.zip"
+type = "unspecified"
+title = "Fieldnote offline app with shared library"
+description = "Updated offline bundle with Windows and macOS launchers. The host can manage ABC files; devices on its local network can browse, open, and download them without pairing."
+logical_id = "3b669811-b8fc-4eff-9324-237413ea6e7c"
+content_hash = "sha256:b57c42c2cfb2cd0f05313bf3817ffd93cc1f0bf85eea7843b25a7d06b765fc85"
+size = 15767724
+mtime_ms = 1798572004276
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:208665ef-689a-42e9-bf0d-1e7a1ab3e59f/3b669811-b8fc-4eff-9324-237413ea6e7c/9cddb2c6-81ea-47a5-b8a6-681f31857142"
+storage_version_token = "1798572051594022"
+content_type = "application/octet-stream"
