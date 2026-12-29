@@ -1,8 +1,6 @@
 # Fieldnote
 
-Fieldnote converts Bagpipe Music Writer `.bmw` and `.bww` scores to ABC
-notation. The offline edition processes scores in your browser and does not
-upload them.
+Fieldnote is an ABC score viewer and notation editor that also converts Bagpipe Music Writer `.bmw` and `.bww` scores to ABC. Fieldnote processes scores entirely in your browser and does not upload them. Fieldnote is built with an embedded web server so it runs locally inside your web browser. Fieldnote also includes a Library feature - users on the same local network can access Library files on their own device without installing the application.
 
 ## Download the offline app
 
