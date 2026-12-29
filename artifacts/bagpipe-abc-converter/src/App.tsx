@@ -475,9 +475,22 @@ function Home() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand" data-testid="text-brand"><span className="brand-mark"><AudioLines size={19} strokeWidth={1.8} /></span><span>Fieldnote <span style={{ fontWeight: 500, color: '#82877e' }}>/ abc tune tools</span></span></div>
-        <div className="mode-switch" role="group" aria-label="Choose a tool">
-          <button className={`mode-button${mode === 'view' ? ' active' : ''}`} type="button" aria-pressed={mode === 'view'} onClick={() => setMode('view')} data-testid="button-mode-view">View</button>
-          <button className={`mode-button${mode === 'convert' ? ' active' : ''}`} type="button" aria-pressed={mode === 'convert'} onClick={() => setMode('convert')} data-testid="button-mode-convert">Convert</button>
+        <div className="topbar-actions">
+          <div className="mode-switch" role="group" aria-label="Choose a tool">
+            <button className={`mode-button${mode === 'view' ? ' active' : ''}`} type="button" aria-pressed={mode === 'view'} onClick={() => setMode('view')} data-testid="button-mode-view">View</button>
+            <button className={`mode-button${mode === 'convert' ? ' active' : ''}`} type="button" aria-pressed={mode === 'convert'} onClick={() => setMode('convert')} data-testid="button-mode-convert">Convert</button>
+          </div>
+          <a
+            className="help-button"
+            href={`${import.meta.env.BASE_URL}help.html`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open Fieldnote help in a new tab"
+            data-testid="link-help"
+          >
+            <CircleHelp size={15} />
+            Help
+          </a>
         </div>
       </header>
       <main className="main">

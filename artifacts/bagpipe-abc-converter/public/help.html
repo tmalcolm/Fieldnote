@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Instructions for viewing, practising, and converting bagpipe sheet music with Fieldnote."
+    />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Fieldnote Help</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Manrope, "Segoe UI", sans-serif;
+        color: #26382f;
+        background: #f5f4ee;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        min-height: 68px;
+        padding: 12px max(20px, calc((100vw - 920px) / 2));
+        border-bottom: 1px solid #e2dfd4;
+        background: #fbfaf6;
+      }
+      .brand { color: #17695a; font-size: 13px; font-weight: 800; }
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 12px;
+        border: 1px solid #ddd9cd;
+        border-radius: 7px;
+        color: #39574b;
+        background: #fffdf8;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .back-link:hover { background: #f0f4ed; }
+      main { width: min(100% - 36px, 820px); margin: 44px auto 64px; }
+      .intro { margin-bottom: 26px; }
+      h1, h2 { margin: 0; }
+      h1 { color: #284238; font-family: Georgia, serif; font-size: clamp(30px, 6vw, 42px); font-weight: 500; }
+      .intro p { max-width: 650px; margin: 12px 0 0; color: #6f776f; font-size: 14px; line-height: 1.7; }
+      section {
+        margin-top: 16px;
+        padding: 22px 24px;
+        border: 1px solid #e5e1d6;
+        border-radius: 10px;
+        background: #fffdf8;
+      }
+      h2 { margin-bottom: 12px; color: #284238; font-family: Georgia, serif; font-size: 22px; font-weight: 500; }
+      h3 { margin: 19px 0 6px; color: #3d554a; font-size: 13px; }
+      p, li { color: #626e65; font-size: 12px; line-height: 1.7; }
+      p { margin: 8px 0; }
+      ol, ul { margin: 8px 0 0; padding-left: 21px; }
+      li + li { margin-top: 5px; }
+      strong { color: #36483e; }
+      code { padding: 1px 4px; border-radius: 3px; background: #f0eee6; font: 11px ui-monospace, monospace; }
+      .note { padding: 11px 13px; border-left: 3px solid #609080; border-radius: 4px; background: #f1f5ef; }
+      @media (max-width: 560px) {
+        header { min-height: 60px; padding: 10px 16px; }
+        main { width: min(100% - 24px, 820px); margin-top: 27px; }
+        section { padding: 18px 16px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">Fieldnote / abc tune tools</div>
+      <a class="back-link" href="./">Back to Fieldnote</a>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Using Fieldnote</h1>
+        <p>View and practise ABC notation, or convert Bagpipe Music Writer scores into ABC.</p>
+      </div>
+
+      <section>
+        <h2>View and practise a score</h2>
+        <ol>
+          <li>Choose <strong>View</strong> in the app header.</li>
+          <li>Select <strong>Open</strong> to load an <code>.abc</code>, <code>.bmw</code>, or <code>.bww</code> file. BMW and BWW scores are converted to ABC and shown in the editor.</li>
+          <li>Edit the ABC text below the score. The rendered notation updates as you edit.</li>
+        </ol>
+
+        <h3>Metronome and score controls</h3>
+        <ul>
+          <li>Set the tempo with the slider or the minus and plus buttons. The range is 20–280 BPM; Fieldnote uses the score's tempo when available.</li>
+          <li>Use <strong>Play</strong>, <strong>Pause</strong>, and <strong>Stop</strong> to control the metronome. The moving dot marks the current beat, and the score scrolls to keep it visible.</li>
+          <li>Use the zoom buttons and score scrollbars to adjust the printed score view.</li>
+          <li>When an ABC file contains multiple tunes marked with <code>X:</code> lines, use the <strong>Tunebook</strong> arrows to change tunes. The editor scrolls to the selected tune.</li>
+        </ul>
+
+        <h3>Save and print</h3>
+        <ul>
+          <li><strong>Save</strong> downloads the current ABC text as an <code>.abc</code> file.</li>
+          <li><strong>Print Score</strong> prints the rendered notation. <strong>Print ABC</strong> prints the ABC text.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Convert scores</h2>
+        <ol>
+          <li>Choose <strong>Convert</strong> in the app header.</li>
+          <li>Select one or more <code>.bmw</code> or <code>.bww</code> files, or choose a folder. Subfolder paths are preserved in separate-file downloads.</li>
+          <li>Choose <strong>Separate ABC files</strong> to download one ABC file per score in a ZIP, or <strong>ABC tunebook</strong> to combine the converted tunes into one ABC file.</li>
+          <li>Select <strong>Convert to ABC</strong>. Expand a result to inspect its ABC text. Failed scores and conversion notes appear beside their results.</li>
+          <li>Optionally choose <strong>Consolidate duplicates</strong> before downloading. Fieldnote compares normalized music, meter, and key, keeps the first matching tune, and leaves the original source files unchanged.</li>
+          <li>Choose <strong>Download ZIP</strong> or <strong>Download collection</strong> for the selected output type.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Files, privacy, and offline use</h2>
+        <p class="note">Fieldnote processes score contents in your browser. It does not upload your source scores.</p>
+        <ul>
+          <li>Conversion is one-way: <code>.bmw</code> and <code>.bww</code> to ABC. PiobMaster <code>.pio</code> files and conversion from ABC back to BMW/BWW are not supported.</li>
+          <li>The hosted app downloads its conversion engine the first time you convert a score, so that first conversion needs an internet connection. Score contents stay in your browser.</li>
+          <li>The downloadable offline edition includes the conversion engine and can run without an internet connection. Extract its ZIP and launch the Windows or macOS launcher.</li>
+          <li>If conversion fails because the engine did not load, keep the selected files and use <strong>Retry conversion</strong> after restoring the connection or restarting the offline launcher.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
