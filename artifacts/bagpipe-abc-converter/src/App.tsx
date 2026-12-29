@@ -9,7 +9,7 @@ import NotFound from '@/pages/not-found';
 import { convertSources, consolidateTunes, downloadCollection, downloadSeparateZip, type ConvertedTune, type SourceFile } from '@/lib/conversion';
 import { getBarAnchoredBeatTimes } from '@/lib/beat-grid';
 import { splitAbcTunebook } from '@/lib/abc-tunebook';
-import { Activity, AlertTriangle, ArrowDownToLine, AudioLines, Check, CheckCheck, ChevronDown, CircleHelp, FileAudio2, FileCode2, FolderOpen, FolderTree, HardDrive, LoaderCircle, LockKeyhole, Music2, Plus, ShieldCheck, Trash2, Upload, Wifi, X } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownToLine, AudioLines, Check, CheckCheck, ChevronDown, CircleHelp, FileAudio2, FileCode2, FolderOpen, FolderTree, HardDrive, LoaderCircle, LockKeyhole, Music2, Plus, Trash2, Upload, Wifi, X } from 'lucide-react';
 import {
   Route,
   Switch,
@@ -620,8 +620,6 @@ function Home() {
           />
         )}
         <div className={`footer${IS_OFFLINE_BUILD ? ' footer--offline' : ''}`}>
-          <span><CircleHelp size={13} /> BMW / BWW in · ABC out</span>
-          <span><ShieldCheck size={13} /> Scores stay local · {IS_OFFLINE_BUILD ? 'offline engine included' : 'engine loads on first use'} · No .pio</span>
           <a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Licenses &amp; notices</a>
           {IS_OFFLINE_BUILD && (
             <div className="footer-server" data-testid="text-server-url" aria-live="polite">
