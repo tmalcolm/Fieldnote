@@ -19,7 +19,7 @@ Open the [releases page](https://github.com/tmalcolm/Fieldnote/releases) and dow
 
 The package includes its local server and conversion runtime. You do not need
 Node.js, Python, Go, or an internet connection to run it; a modern browser is
-required.
+the only requirement.
 
 ## Convert scores
 
