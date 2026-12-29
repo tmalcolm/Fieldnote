@@ -274,6 +274,20 @@ test('tunebook navigation renders each X-numbered tune and scrolls the editor', 
   await expect.poll(() => editor.evaluate((element: HTMLTextAreaElement) => element.scrollTop))
     .toBeGreaterThan(0);
   await expect(page.getByTestId('button-previous-tune')).toBeEnabled();
+  const desktopTransport = await page.evaluate(() => {
+    const bounds = (selector: string) => {
+      const rect = document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+      return { left: rect.left, right: rect.right };
+    };
+    return {
+      tempo: bounds('[data-testid="control-tempo"]'),
+      playback: bounds('[aria-label="Playback controls"]'),
+      navigation: bounds('[data-testid="tunebook-navigation"]'),
+    };
+  });
+  expect(desktopTransport.tempo.left).toBeLessThan(desktopTransport.playback.left);
+  expect(desktopTransport.playback.left).toBeGreaterThanOrEqual(desktopTransport.tempo.right);
+  expect(desktopTransport.navigation.left).toBeGreaterThan(desktopTransport.playback.right);
   await page.setViewportSize({ width: 402, height: 874 });
   await expect(page.getByText('Metronome')).toBeVisible();
   await expect(page.getByText('Play through the tune')).toHaveCount(0);
@@ -284,12 +298,15 @@ test('tunebook navigation renders each X-numbered tune and scrolls the editor', 
     };
     return {
       tempo: bounds('[data-testid="control-tempo"]'),
+      playback: bounds('[aria-label="Playback controls"]'),
       navigation: bounds('[data-testid="tunebook-navigation"]'),
       label: bounds('.abc-viewer__tunebook-label'),
       controls: bounds('.abc-viewer__tunebook-controls'),
     };
   });
   expect(mobileTransport.navigation.left).toBeGreaterThanOrEqual(mobileTransport.tempo.right);
+  expect(Math.abs(mobileTransport.playback.left - mobileTransport.tempo.left)).toBeLessThan(1);
+  expect(mobileTransport.playback.top).toBeGreaterThan(mobileTransport.tempo.top);
   expect(mobileTransport.label.top).toBeLessThan(mobileTransport.controls.top);
   await page.screenshot({ path: test.info().outputPath('tunebook-mobile-layout.png') });
   await page.setViewportSize({ width: 1280, height: 720 });

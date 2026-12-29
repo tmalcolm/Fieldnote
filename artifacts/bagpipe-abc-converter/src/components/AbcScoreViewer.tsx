@@ -195,82 +195,84 @@ export function AbcScoreViewer({
         </ScrollArea.Root>
 
         <div className="abc-viewer__transport">
-          <div className="abc-viewer__transport-actions" aria-label="Playback controls">
-            {playbackState === 'playing' ? (
-              <button
-                className="abc-viewer__transport-button abc-viewer__transport-button--primary"
-                type="button"
-                onClick={onPause}
-                aria-label="Pause playback"
-                data-testid="button-playback-pause"
-              >
-                <CirclePause size={19} strokeWidth={1.8} />
-              </button>
-            ) : (
-              <button
-                className="abc-viewer__transport-button abc-viewer__transport-button--primary"
-                type="button"
-                onClick={onStart}
-                disabled={!hasScoreText}
-                aria-label={playbackState === 'paused' ? 'Resume playback' : 'Start playback'}
-                data-testid="button-playback-start"
-              >
-                <CirclePlay size={19} strokeWidth={1.8} />
-              </button>
-            )}
-            <button
-              className="abc-viewer__transport-button abc-viewer__transport-button--stop"
-              type="button"
-              onClick={onStop}
-              aria-label="Stop playback"
-              data-testid="button-playback-stop"
-            >
-              <CircleStop size={17} strokeWidth={1.8} />
-            </button>
-            {playbackState !== 'stopped' && (
-              <span className="abc-viewer__transport-caption">
-                {playbackState === 'playing' ? 'Practice in progress' : 'Practice paused'}
-              </span>
-            )}
-          </div>
-
-          <div className="abc-viewer__tempo" data-testid="control-tempo">
-            <div className="abc-viewer__tempo-heading">
-              <span><Volume2 size={14} strokeWidth={1.8} /> Metronome</span>
-              <output htmlFor="abc-tempo" data-testid="text-tempo-value">{boundedBpm}<small> BPM</small></output>
+          <div className="abc-viewer__metronome-controls">
+            <div className="abc-viewer__tempo" data-testid="control-tempo">
+              <div className="abc-viewer__tempo-heading">
+                <span><Volume2 size={14} strokeWidth={1.8} /> Metronome</span>
+                <output htmlFor="abc-tempo" data-testid="text-tempo-value">{boundedBpm}<small> BPM</small></output>
+              </div>
+              <div className="abc-viewer__tempo-control">
+                <button
+                  type="button"
+                  className="abc-viewer__tempo-step"
+                  onClick={() => onBpmChange(Math.max(20, boundedBpm - 1))}
+                  disabled={boundedBpm <= 20}
+                  aria-label="Decrease tempo by one beat per minute"
+                  data-testid="button-tempo-decrease"
+                >
+                  <Minus size={13} />
+                </button>
+                <input
+                  id="abc-tempo"
+                  type="range"
+                  min={20}
+                  max={280}
+                  step={1}
+                  value={boundedBpm}
+                  onChange={(event) => onBpmChange(Number(event.currentTarget.value))}
+                  aria-label="Tempo in beats per minute"
+                  data-testid="input-tempo"
+                />
+                <button
+                  type="button"
+                  className="abc-viewer__tempo-step"
+                  onClick={() => onBpmChange(Math.min(280, boundedBpm + 1))}
+                  disabled={boundedBpm >= 280}
+                  aria-label="Increase tempo by one beat per minute"
+                  data-testid="button-tempo-increase"
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
             </div>
-            <div className="abc-viewer__tempo-control">
+
+            <div className="abc-viewer__transport-actions" aria-label="Playback controls">
+              {playbackState === 'playing' ? (
+                <button
+                  className="abc-viewer__transport-button abc-viewer__transport-button--primary"
+                  type="button"
+                  onClick={onPause}
+                  aria-label="Pause playback"
+                  data-testid="button-playback-pause"
+                >
+                  <CirclePause size={19} strokeWidth={1.8} />
+                </button>
+              ) : (
+                <button
+                  className="abc-viewer__transport-button abc-viewer__transport-button--primary"
+                  type="button"
+                  onClick={onStart}
+                  disabled={!hasScoreText}
+                  aria-label={playbackState === 'paused' ? 'Resume playback' : 'Start playback'}
+                  data-testid="button-playback-start"
+                >
+                  <CirclePlay size={19} strokeWidth={1.8} />
+                </button>
+              )}
               <button
+                className="abc-viewer__transport-button abc-viewer__transport-button--stop"
                 type="button"
-                className="abc-viewer__tempo-step"
-                onClick={() => onBpmChange(Math.max(20, boundedBpm - 1))}
-                disabled={boundedBpm <= 20}
-                aria-label="Decrease tempo by one beat per minute"
-                data-testid="button-tempo-decrease"
+                onClick={onStop}
+                aria-label="Stop playback"
+                data-testid="button-playback-stop"
               >
-                <Minus size={13} />
+                <CircleStop size={17} strokeWidth={1.8} />
               </button>
-              <input
-                id="abc-tempo"
-                type="range"
-                min={20}
-                max={280}
-                step={1}
-                value={boundedBpm}
-                onChange={(event) => onBpmChange(Number(event.currentTarget.value))}
-                aria-label="Tempo in beats per minute"
-                data-testid="input-tempo"
-              />
-              <button
-                type="button"
-                className="abc-viewer__tempo-step"
-                onClick={() => onBpmChange(Math.min(280, boundedBpm + 1))}
-                disabled={boundedBpm >= 280}
-                aria-label="Increase tempo by one beat per minute"
-                data-testid="button-tempo-increase"
-              >
-                <Plus size={13} />
-              </button>
+              {playbackState !== 'stopped' && (
+                <span className="abc-viewer__transport-caption">
+                  {playbackState === 'playing' ? 'Practice in progress' : 'Practice paused'}
+                </span>
+              )}
             </div>
           </div>
 

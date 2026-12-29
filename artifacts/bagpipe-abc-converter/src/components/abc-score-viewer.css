@@ -278,6 +278,14 @@
   background: #faf8f2;
 }
 
+.abc-viewer__metronome-controls {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+}
+
 .abc-viewer__tunebook-nav {
   display: flex;
   flex-direction: column;
@@ -563,9 +571,10 @@
   .abc-viewer__transport:has(.abc-viewer__tunebook-nav) {
     grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
   }
-  .abc-viewer__transport-actions { grid-column: 1 / -1; min-height: 38px; }
-  .abc-viewer__tunebook-nav { grid-column: 2; min-width: 0; width: 100%; }
-  .abc-viewer__tempo { grid-column: 1; width: 100%; min-width: 0; }
+  .abc-viewer__metronome-controls { display: contents; }
+  .abc-viewer__transport-actions { grid-column: 1; grid-row: 2; justify-self: start; min-height: 38px; }
+  .abc-viewer__tunebook-nav { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 0; width: 100%; }
+  .abc-viewer__tempo { grid-column: 1; grid-row: 1; width: 100%; min-width: 0; }
   .abc-viewer__editor { padding: 15px; }
   .abc-viewer__editor-head { flex-wrap: wrap; }
   .abc-viewer__editor-tools { width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
