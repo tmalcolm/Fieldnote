@@ -71,6 +71,10 @@ await copyFile(
   path.join(packageDir, 'README.txt'),
 );
 await copyFile(
+  path.join(workspaceDir, 'LICENSE.md'),
+  path.join(packageDir, 'LICENSE.md'),
+);
+await copyFile(
   path.join(offlineSourceDir, 'third-party', 'MPL-2.0.txt'),
   path.join(packageDir, 'licenses', 'Pyodide-MPL-2.0.txt'),
 );
@@ -143,6 +147,10 @@ for (const platform of platformPackages) {
   await copyFile(
     path.join(packageDir, 'README.txt'),
     path.join(platformDir, 'README.txt'),
+  );
+  await copyFile(
+    path.join(packageDir, 'LICENSE.md'),
+    path.join(platformDir, 'LICENSE.md'),
   );
   await copyFile(
     path.join(packageDir, platform.launcher),

@@ -4,6 +4,9 @@ This bundle contains the complete app, Pyodide runtime, converter sources,
 fonts, and local server binaries for Windows and macOS. End users do not need
 Node.js, Python, Go, or an internet connection.
 
+See LICENSE.md for Fieldnote's license scope and the third-party attribution
+and license inventory.
+
 Supported systems: Windows x64, macOS Intel, and macOS Apple Silicon. A modern
 browser is required.
 
