@@ -620,6 +620,7 @@ function Home() {
           />
         )}
         <div className={`footer${IS_OFFLINE_BUILD ? ' footer--offline' : ''}`}>
+          <span>Scores stay local</span>
           <a href={`${import.meta.env.BASE_URL}converter/NOTICE.txt`} target="_blank" rel="noreferrer" data-testid="link-converter-notices" style={{ color: 'inherit', textDecoration: 'underline' }}>Licenses &amp; notices</a>
           {IS_OFFLINE_BUILD && (
             <div className="footer-server" data-testid="text-server-url" aria-live="polite">
