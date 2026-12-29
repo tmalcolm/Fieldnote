@@ -185,21 +185,11 @@ test('viewer print buttons target the score and ABC text separately', async ({ p
     };
   });
   expect(editorToolPositions.save.left).toBeGreaterThanOrEqual(editorToolPositions.open.right - 1);
-  expect(editorToolPositions.score.left).toBeGreaterThanOrEqual(editorToolPositions.save.right - 1);
-  expect(editorToolPositions.abc.left).toBeGreaterThanOrEqual(editorToolPositions.score.right - 1);
-  expect(
-    Math.abs(
-      (editorToolPositions.save.left - editorToolPositions.open.right)
-        - (editorToolPositions.score.left - editorToolPositions.save.right),
-    ),
-  ).toBeLessThan(1);
-  expect(
-    Math.abs(
-      (editorToolPositions.score.left - editorToolPositions.save.right)
-        - (editorToolPositions.abc.left - editorToolPositions.score.right),
-    ),
-  ).toBeLessThan(1);
-  expect(Math.abs(editorToolPositions.abc.top - editorToolPositions.open.top)).toBeLessThan(8);
+  expect(Math.abs(editorToolPositions.save.top - editorToolPositions.open.top)).toBeLessThan(8);
+  expect(editorToolPositions.score.top).toBeGreaterThan(editorToolPositions.open.top);
+  expect(editorToolPositions.abc.left).toBeGreaterThan(editorToolPositions.score.left);
+  expect(Math.abs(editorToolPositions.abc.top - editorToolPositions.score.top)).toBeLessThan(8);
+  expect(editorToolPositions.abc.right).toBeLessThanOrEqual(402);
   await page.setViewportSize({ width: 1280, height: 720 });
 
   const downloadPromise = page.waitForEvent('download');
@@ -284,6 +274,25 @@ test('tunebook navigation renders each X-numbered tune and scrolls the editor', 
   await expect.poll(() => editor.evaluate((element: HTMLTextAreaElement) => element.scrollTop))
     .toBeGreaterThan(0);
   await expect(page.getByTestId('button-previous-tune')).toBeEnabled();
+  await page.setViewportSize({ width: 402, height: 874 });
+  await expect(page.getByText('Metronome')).toBeVisible();
+  await expect(page.getByText('Play through the tune')).toHaveCount(0);
+  const mobileTransport = await page.evaluate(() => {
+    const bounds = (selector: string) => {
+      const rect = document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top };
+    };
+    return {
+      tempo: bounds('[data-testid="control-tempo"]'),
+      navigation: bounds('[data-testid="tunebook-navigation"]'),
+      label: bounds('.abc-viewer__tunebook-label'),
+      controls: bounds('.abc-viewer__tunebook-controls'),
+    };
+  });
+  expect(mobileTransport.navigation.left).toBeGreaterThanOrEqual(mobileTransport.tempo.right);
+  expect(mobileTransport.label.top).toBeLessThan(mobileTransport.controls.top);
+  await page.screenshot({ path: test.info().outputPath('tunebook-mobile-layout.png') });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: test.info().outputPath('tunebook-navigation.png') });
 
   await page.getByTestId('button-next-tune').click();

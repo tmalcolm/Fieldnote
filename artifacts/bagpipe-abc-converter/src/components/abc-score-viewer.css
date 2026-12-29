@@ -279,25 +279,30 @@
 }
 
 .abc-viewer__tunebook-nav {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 4px 9px;
+  gap: 4px;
+  min-width: 125px;
+  min-height: 44px;
+  padding: 4px 8px;
   border: 1px solid #e5e1d6;
   border-radius: 7px;
   background: #fffdf8;
-  transform: translate(-50%, -50%);
 }
 
 .abc-viewer__tunebook-label {
   color: #80867d;
   font: 500 9px var(--app-font-mono, monospace);
   letter-spacing: .04em;
+}
+
+.abc-viewer__tunebook-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .abc-viewer__tunebook-nav output {
@@ -549,13 +554,23 @@
     min-height: 210px;
   }
   .abc-viewer__score-tools { width: 100%; justify-content: space-between; }
-  .abc-viewer__transport { align-items: stretch; flex-direction: column; gap: 13px; }
-  .abc-viewer__transport-actions { min-height: 38px; }
-  .abc-viewer__tunebook-nav { position: static; align-self: center; transform: none; }
-  .abc-viewer__tempo { width: 100%; }
+  .abc-viewer__transport {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 13px 12px;
+  }
+  .abc-viewer__transport:has(.abc-viewer__tunebook-nav) {
+    grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
+  }
+  .abc-viewer__transport-actions { grid-column: 1 / -1; min-height: 38px; }
+  .abc-viewer__tunebook-nav { grid-column: 2; min-width: 0; width: 100%; }
+  .abc-viewer__tempo { grid-column: 1; width: 100%; min-width: 0; }
   .abc-viewer__editor { padding: 15px; }
   .abc-viewer__editor-head { flex-wrap: wrap; }
-  .abc-viewer__editor-tools { width: 100%; justify-content: flex-start; flex-wrap: nowrap; gap: 6px; }
+  .abc-viewer__editor-tools { width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+  .abc-viewer__print-actions { width: 100%; }
+  .abc-viewer__print-button { flex: 1; justify-content: center; }
   .abc-viewer__textarea { min-height: 155px; }
 }
 

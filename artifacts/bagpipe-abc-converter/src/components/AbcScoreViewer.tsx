@@ -227,41 +227,16 @@ export function AbcScoreViewer({
             >
               <CircleStop size={17} strokeWidth={1.8} />
             </button>
-            <span className="abc-viewer__transport-caption">
-              {playbackState === 'playing' ? 'Practice in progress' : playbackState === 'paused' ? 'Practice paused' : 'Play through the tune'}
-            </span>
+            {playbackState !== 'stopped' && (
+              <span className="abc-viewer__transport-caption">
+                {playbackState === 'playing' ? 'Practice in progress' : 'Practice paused'}
+              </span>
+            )}
           </div>
-
-          {tunebook.length > 1 && selectedTune && (
-            <nav className="abc-viewer__tunebook-nav" aria-label="Tunebook navigation" data-testid="tunebook-navigation">
-              <span className="abc-viewer__tunebook-label">Tunebook</span>
-              <button
-                className="abc-viewer__tunebook-button"
-                type="button"
-                onClick={() => onSelectTune(selectedTuneIndex - 1)}
-                disabled={selectedTuneIndex <= 0}
-                aria-label="Previous tune"
-                data-testid="button-previous-tune"
-              >
-                &lt;&lt;
-              </button>
-              <output aria-live="polite" data-testid="text-selected-tune">X: {selectedTune.reference}</output>
-              <button
-                className="abc-viewer__tunebook-button"
-                type="button"
-                onClick={() => onSelectTune(selectedTuneIndex + 1)}
-                disabled={selectedTuneIndex >= tunebook.length - 1}
-                aria-label="Next tune"
-                data-testid="button-next-tune"
-              >
-                &gt;&gt;
-              </button>
-            </nav>
-          )}
 
           <div className="abc-viewer__tempo" data-testid="control-tempo">
             <div className="abc-viewer__tempo-heading">
-              <span><Volume2 size={14} strokeWidth={1.8} /> TEMPO</span>
+              <span><Volume2 size={14} strokeWidth={1.8} /> Metronome</span>
               <output htmlFor="abc-tempo" data-testid="text-tempo-value">{boundedBpm}<small> BPM</small></output>
             </div>
             <div className="abc-viewer__tempo-control">
@@ -298,6 +273,35 @@ export function AbcScoreViewer({
               </button>
             </div>
           </div>
+
+          {tunebook.length > 1 && selectedTune && (
+            <nav className="abc-viewer__tunebook-nav" aria-label="Tunebook navigation" data-testid="tunebook-navigation">
+              <span className="abc-viewer__tunebook-label">Tunebook</span>
+              <div className="abc-viewer__tunebook-controls">
+                <button
+                  className="abc-viewer__tunebook-button"
+                  type="button"
+                  onClick={() => onSelectTune(selectedTuneIndex - 1)}
+                  disabled={selectedTuneIndex <= 0}
+                  aria-label="Previous tune"
+                  data-testid="button-previous-tune"
+                >
+                  &lt;&lt;
+                </button>
+                <output aria-live="polite" data-testid="text-selected-tune">X: {selectedTune.reference}</output>
+                <button
+                  className="abc-viewer__tunebook-button"
+                  type="button"
+                  onClick={() => onSelectTune(selectedTuneIndex + 1)}
+                  disabled={selectedTuneIndex >= tunebook.length - 1}
+                  aria-label="Next tune"
+                  data-testid="button-next-tune"
+                >
+                  &gt;&gt;
+                </button>
+              </div>
+            </nav>
+          )}
         </div>
       </div>
 
