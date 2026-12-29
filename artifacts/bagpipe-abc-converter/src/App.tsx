@@ -626,17 +626,16 @@ function Home() {
             <div className="footer-server" data-testid="text-server-url" aria-live="polite">
               <span className="footer-server-label"><Wifi size={13} /> Embedded web server:</span>
               {embeddedServerInfo ? (
-                <>
-                  <a href={embeddedServerInfo.localUrl} data-testid="link-local-server">This computer: {embeddedServerInfo.localUrl}</a>
-                  {embeddedServerInfo.networkUrls.map((url, index) => (
-                    <a href={url} key={url} data-testid={`link-network-server-${index}`}>
-                      Local network: {url}
-                    </a>
-                  ))}
-                  {embeddedServerInfo.networkUrls.length === 0 && (
+                embeddedServerInfo.networkUrls.length > 0 ? (
+                  <a
+                    href={embeddedServerInfo.networkUrls[embeddedServerInfo.networkUrls.length - 1]}
+                    data-testid="link-network-server"
+                  >
+                    Local network: {embeddedServerInfo.networkUrls[embeddedServerInfo.networkUrls.length - 1]}
+                  </a>
+                ) : (
                     <span>No local IPv4 address found. Connect to Wi-Fi or Ethernet and restart the launcher.</span>
-                  )}
-                </>
+                )
               ) : (
                 <span>{embeddedServerError ? 'Server address unavailable. Keep the launcher running and refresh.' : 'Finding server addresses…'}</span>
               )}

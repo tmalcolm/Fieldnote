@@ -58,14 +58,16 @@ test('generated offline site converts BMW and BWW without external requests', as
     expect(connectionInfo.status).toBe(200);
     expect(connectionInfo.body.localUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
     expect(Array.isArray(connectionInfo.body.networkUrls)).toBe(true);
-    await expect(page.locator('.footer')).toContainText('offline engine included');
+    expect(connectionInfo.body.networkUrls.length).toBeGreaterThan(0);
+    await expect(page.locator('.footer')).toContainText('Scores stay local');
     await expect(page.getByTestId('text-server-url')).toBeVisible();
-    await expect(page.getByTestId('link-local-server')).toHaveAttribute(
+    await expect(page.getByTestId('link-network-server')).toHaveAttribute(
       'href',
-      connectionInfo.body.localUrl,
+      connectionInfo.body.networkUrls[connectionInfo.body.networkUrls.length - 1],
     );
-    await expect(page.locator('[data-testid^="link-network-server-"]'))
-      .toHaveCount(connectionInfo.body.networkUrls.length);
+    await expect(page.getByTestId('link-local-server')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="link-network-server"]')).toHaveCount(1);
+    await expect(page.getByTestId('text-server-url')).not.toContainText('127.0.0.1');
     await page.screenshot({
       path: test.info().outputPath('offline-server-footer.png'),
       fullPage: true,
