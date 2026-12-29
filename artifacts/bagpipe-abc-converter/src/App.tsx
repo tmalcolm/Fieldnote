@@ -518,17 +518,15 @@ function Home() {
           <div className="mode-switch" role="group" aria-label="Choose a tool">
             <button className={`mode-button${mode === 'view' ? ' active' : ''}`} type="button" aria-pressed={mode === 'view'} onClick={() => setMode('view')} data-testid="button-mode-view">View</button>
             <button className={`mode-button${mode === 'convert' ? ' active' : ''}`} type="button" aria-pressed={mode === 'convert'} onClick={() => setMode('convert')} data-testid="button-mode-convert">Convert</button>
-            {IS_OFFLINE_BUILD && (
-              <button
-                className={`mode-button${mode === 'library' ? ' active' : ''}`}
-                type="button"
-                aria-pressed={mode === 'library'}
-                onClick={() => setMode('library')}
-                data-testid="button-mode-library"
-              >
-                Library
-              </button>
-            )}
+            <button
+              className={`mode-button${mode === 'library' ? ' active' : ''}`}
+              type="button"
+              aria-pressed={mode === 'library'}
+              onClick={() => setMode('library')}
+              data-testid="button-mode-library"
+            >
+              Library
+            </button>
           </div>
           <a
             className="help-button"
@@ -613,7 +611,10 @@ function Home() {
         </section>}
           </>
         ) : mode === 'library' ? (
-          <AbcLibrary onOpenFile={(_name, content) => { openAbcFile(content); setMode('view'); }} />
+          <AbcLibrary
+            isOfflineBuild={IS_OFFLINE_BUILD}
+            onOpenFile={(_name, content) => { openAbcFile(content); setMode('view'); }}
+          />
         ) : (
           <AbcScoreViewer
             abcText={abcText}

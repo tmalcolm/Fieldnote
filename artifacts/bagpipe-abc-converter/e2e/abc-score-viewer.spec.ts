@@ -54,6 +54,18 @@ test('help button opens the standalone usage guide in the same tab', async ({ pa
   await expect(page.getByText('Files, privacy, and offline use')).toBeVisible();
 });
 
+test('Library tab appears in Replit preview without requesting the offline server', async ({ page }) => {
+  await page.goto('/');
+  const libraryButton = page.getByTestId('button-mode-library');
+  await expect(libraryButton).toBeVisible();
+  await libraryButton.click();
+  await expect(page.getByTestId('section-abc-library')).toBeVisible();
+  await expect(page.getByTestId('status-library-unavailable')).toBeVisible();
+  await expect(page.getByTestId('text-library-access')).toContainText('offline edition');
+  await expect(page.getByTestId('button-refresh-library')).toHaveCount(0);
+  await expect(page.getByTestId('status-library-error')).toHaveCount(0);
+});
+
 test('ABC notation renders live and metronome controls work from 20 to 280 BPM', async ({
   page,
 }) => {

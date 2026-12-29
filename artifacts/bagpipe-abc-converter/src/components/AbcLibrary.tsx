@@ -15,6 +15,7 @@ type LibraryResponse = {
 };
 
 type AbcLibraryProps = {
+  isOfflineBuild: boolean;
   onOpenFile: (name: string, content: string) => void;
 };
 
@@ -33,9 +34,9 @@ async function responseError(response: Response) {
   return message || `The request failed (${response.status}).`;
 }
 
-export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
+export function AbcLibrary({ isOfflineBuild, onOpenFile }: AbcLibraryProps) {
   const [files, setFiles] = useState<LibraryFile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isOfflineBuild);
   const [busyName, setBusyName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,8 +59,12 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
   }, []);
 
   useEffect(() => {
-    void loadLibrary();
-  }, [loadLibrary]);
+    if (isOfflineBuild) {
+      void loadLibrary();
+    } else {
+      setLoading(false);
+    }
+  }, [isOfflineBuild, loadLibrary]);
 
   const openFile = async (file: LibraryFile) => {
     setBusyName(file.name);
@@ -82,28 +87,40 @@ export function AbcLibrary({ onOpenFile }: AbcLibraryProps) {
       <div className="library-header">
         <div>
           <div className="section-title"><BookOpen size={18} /> Shared ABC library</div>
-          <p className="library-description">Browse and open ABC scores shared by the computer running Fieldnote.</p>
+          <p className="library-description">
+            {isOfflineBuild
+              ? 'Browse and open ABC scores shared by the computer running Fieldnote.'
+              : 'The shared-folder library is available in the offline edition.'}
+          </p>
         </div>
         <div className="library-actions">
-          <button
-            className="btn"
-            type="button"
-            onClick={() => void loadLibrary()}
-            disabled={loading || busyName !== null}
-            data-testid="button-refresh-library"
-          >
-            <RefreshCw size={14} /> Refresh
-          </button>
+          {isOfflineBuild && (
+            <button
+              className="btn"
+              type="button"
+              onClick={() => void loadLibrary()}
+              disabled={loading || busyName !== null}
+              data-testid="button-refresh-library"
+            >
+              <RefreshCw size={14} /> Refresh
+            </button>
+          )}
         </div>
       </div>
 
       <div className="library-access-note" data-testid="text-library-access">
-        Read-only in Fieldnote. Manage .abc files directly in the library folder on the host computer, then choose Refresh. Any device on this local network can browse and download the library.
+        {isOfflineBuild
+          ? 'Read-only in Fieldnote. Manage .abc files directly in the library folder on the host computer, then choose Refresh. Any device on this local network can browse and download the library.'
+          : 'This preview does not access a host computer library folder. Use the offline edition to browse scores shared over a local network.'}
       </div>
 
-      {error && <div className="library-message library-message-error" role="alert" data-testid="status-library-error">{error}</div>}
+      {isOfflineBuild && error && <div className="library-message library-message-error" role="alert" data-testid="status-library-error">{error}</div>}
 
-      {loading ? (
+      {!isOfflineBuild ? (
+        <div className="library-empty" data-testid="status-library-unavailable">
+          The Replit preview can show this screen, but local-folder sharing runs in the offline app.
+        </div>
+      ) : loading ? (
         <div className="library-empty" data-testid="status-library-loading">Loading the shared library…</div>
       ) : files.length === 0 ? (
         <div className="library-empty" data-testid="empty-abc-library">
