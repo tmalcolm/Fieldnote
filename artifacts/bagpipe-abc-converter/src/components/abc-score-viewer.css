@@ -515,6 +515,13 @@
   line-height: 1.5;
 }
 
+.abc-viewer__file-loading {
+  margin: 0 0 10px;
+  color: #68796e;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .abc-viewer__textarea {
   display: block;
   width: 100%;

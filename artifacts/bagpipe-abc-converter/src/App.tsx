@@ -463,6 +463,13 @@ function Home() {
     setSelectedAbcTuneIndex(0);
     setAbcText(text);
   };
+  const convertOpenedSourceFile = async (file: File) => {
+    const [result] = await convertSources([{ file, path: file.name }]);
+    if (!result || result.error || !result.abc.trim()) {
+      throw new Error(result?.error ?? 'This score did not produce ABC notation.');
+    }
+    return result.abc;
+  };
 
   return (
     <div className="app-shell">
@@ -549,6 +556,7 @@ function Home() {
             abcText={abcText}
             onAbcTextChange={setAbcText}
             onAbcFileLoad={openAbcFile}
+            onSourceFileConvert={convertOpenedSourceFile}
             tunebook={abcTunebook}
             selectedTuneIndex={activeAbcTune ? abcTunebook.indexOf(activeAbcTune) : 0}
             onSelectTune={setSelectedAbcTuneIndex}

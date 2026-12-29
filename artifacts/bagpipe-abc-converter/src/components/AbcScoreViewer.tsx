@@ -8,6 +8,7 @@ type AbcScoreViewerProps = {
   abcText: string;
   onAbcTextChange: (value: string) => void;
   onAbcFileLoad: (value: string) => void;
+  onSourceFileConvert: (file: File) => Promise<string>;
   tunebook: AbcTuneSection[];
   selectedTuneIndex: number;
   onSelectTune: (index: number) => void;
@@ -39,6 +40,7 @@ export function AbcScoreViewer({
   abcText,
   onAbcTextChange,
   onAbcFileLoad,
+  onSourceFileConvert,
   tunebook,
   selectedTuneIndex,
   onSelectTune,
@@ -57,6 +59,8 @@ export function AbcScoreViewer({
   const abcFileInputRef = useRef<HTMLInputElement>(null);
   const notationTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [isOpeningFile, setIsOpeningFile] = useState(false);
+  const [openingFileStatus, setOpeningFileStatus] = useState<string | null>(null);
   const selectedTune = tunebook[selectedTuneIndex];
   const selectedTuneLineIndex = selectedTune
     ? abcText.slice(0, selectedTune.start).split('\n').length - 1
@@ -103,21 +107,29 @@ export function AbcScoreViewer({
     window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
   };
-  const openSelectedAbcFile = async (event: ChangeEvent<HTMLInputElement>) => {
+  const openSelectedFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    if (!/\.abc$/i.test(file.name)) {
-      setFileError('Choose a file with the .abc extension.');
+    const isAbcFile = /\.abc$/i.test(file.name);
+    const isBagpipeFile = /\.(bmw|bww)$/i.test(file.name);
+    if (!isAbcFile && !isBagpipeFile) {
+      setFileError('Choose an .abc, .bmw, or .bww file.');
       input.value = '';
       return;
     }
+
+    setIsOpeningFile(true);
+    setOpeningFileStatus(isAbcFile ? 'Opening ABC file…' : 'Converting score to ABC…');
     try {
-      onAbcFileLoad(await file.text());
+      const notation = isAbcFile ? await file.text() : await onSourceFileConvert(file);
+      onAbcFileLoad(notation);
       setFileError(null);
-    } catch {
-      setFileError('This ABC file could not be opened. Try another file.');
+    } catch (error) {
+      setFileError(error instanceof Error ? error.message : 'This file could not be opened. Try another file.');
     } finally {
+      setIsOpeningFile(false);
+      setOpeningFileStatus(null);
       input.value = '';
     }
   };
@@ -318,10 +330,11 @@ export function AbcScoreViewer({
               className="btn abc-viewer__open-button"
               type="button"
               onClick={() => abcFileInputRef.current?.click()}
+              disabled={isOpeningFile}
               data-testid="button-open-abc-file"
             >
               <FileUp size={14} />
-              Open
+              {isOpeningFile ? 'Opening…' : 'Open'}
             </button>
             <button
               className="btn abc-viewer__print-button"
@@ -358,14 +371,15 @@ export function AbcScoreViewer({
             <input
               ref={abcFileInputRef}
               type="file"
-              accept=".abc,text/plain"
+              accept=".abc,.bmw,.bww,text/plain"
               hidden
-              onChange={openSelectedAbcFile}
+              onChange={openSelectedFile}
               data-testid="input-open-abc-file"
             />
           </div>
         </div>
         {fileError && <div className="abc-viewer__file-error" role="alert" data-testid="status-open-abc-error">{fileError}</div>}
+        {openingFileStatus && <div className="abc-viewer__file-loading" role="status" data-testid="status-open-file">{openingFileStatus}</div>}
         <label className="abc-viewer__sr-only" htmlFor="abc-notation">ABC notation</label>
         <textarea
           ref={notationTextareaRef}

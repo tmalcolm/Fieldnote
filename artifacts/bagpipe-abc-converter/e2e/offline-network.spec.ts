@@ -92,6 +92,23 @@ test('generated offline site converts BMW and BWW without external requests', as
       'true',
       { timeout: 3_000 },
     );
+    await page.getByTestId('button-playback-stop').click();
+
+    const editor = page.getByTestId('input-abc-notation');
+    const convertedScores = [
+      { path: fixtures[0], title: 'Legacy Piobaireachd Fixture' },
+      { path: fixtures[1], title: 'Gold Piobaireachd Fixture' },
+    ];
+    for (const score of convertedScores) {
+      const fileChooserPromise = page.waitForEvent('filechooser');
+      await page.getByTestId('button-open-abc-file').click();
+      const fileChooser = await fileChooserPromise;
+      await fileChooser.setFiles(score.path);
+      await expect(editor).toHaveValue(new RegExp(`T:${score.title}`), { timeout: 30_000 });
+      await expect(page.getByTestId('score-container').locator('svg')).toContainText(score.title);
+      await expect(page.getByTestId('status-open-abc-error')).toHaveCount(0);
+    }
+
     await page.getByTestId('button-mode-convert').click();
     await expect(results).toBeVisible();
   } finally {
